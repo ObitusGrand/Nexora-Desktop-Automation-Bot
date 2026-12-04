@@ -1,0 +1,57 @@
+# NEXORA Dependencies - Python 3.12
+# ===========================================================
+# CRITICAL: Install PyTorch with CUDA 12.1 FIRST before other packages
+# Run: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+# Then: pip install -r requirements.txt
+
+# Core Framework
+fastapi==0.115.0
+uvicorn[standard]==0.32.1
+websockets==13.1
+pydantic==2.9.2
+pydantic-settings==2.6.1
+python-dotenv==1.0.1
+
+# Screen Capture & Image Processing
+mss==10.0.1
+opencv-python==4.10.0.84
+Pillow==10.4.0
+numpy==1.26.4
+
+# Windows Automation
+pywinauto==0.6.8
+pygetwindow==0.0.9
+pynput==1.8.1
+
+# Mouse/Keyboard Control
+pyautogui==0.9.54
+pyperclip==1.9.0
+
+# OCR
+paddleocr==2.10.0
+paddlepaddle==2.6.1
+
+# Async & Concurrency
+anyio==4.6.0
+
+# Logging & Config
+loguru==0.7.2
+python-json-logger==2.0.7
+
+# Utilities
+psutil==7.0.0
+tqdm==4.66.5
+xxhash==3.5.0
+
+# Security
+cryptography==43.0.3
+keyring==25.4.1
+
+# Testing
+pytest==8.3.3
+pytest-asyncio==0.24.0
+pytest-cov==5.0.0
+
+# Type hints
+typing-extensions==4.12.2
+
