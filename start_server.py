@@ -11,13 +11,21 @@ import subprocess
 from pathlib import Path
 
 
+def _safe_print(msg: str = "") -> None:
+    """Print safely on Windows cp1252/non-UTF8 consoles."""
+    try:
+        print(msg)
+    except UnicodeEncodeError:
+        print(msg.encode("ascii", errors="replace").decode("ascii"))
+
+
 def check_python_version():
     """Verify Python 3.12+ is being used."""
     version = sys.version_info
     if version.major < 3 or (version.major == 3 and version.minor < 12):
-        print(f"✗ Python 3.12+ required, found {version.major}.{version.minor}")
+        _safe_print(f"[FAIL] Python 3.12+ required, found {version.major}.{version.minor}")
         return False
-    print(f"✓ Python {version.major}.{version.minor}.{version.micro}")
+    _safe_print(f"[OK] Python {version.major}.{version.minor}.{version.micro}")
     return True
 
 
@@ -26,15 +34,15 @@ def check_cuda():
     try:
         import torch
         if torch.cuda.is_available():
-            print(f"✓ CUDA available: {torch.cuda.get_device_name(0)}")
-            print(f"  PyTorch: {torch.__version__}, CUDA: {torch.version.cuda}")
+            _safe_print(f"[OK] CUDA available: {torch.cuda.get_device_name(0)}")
+            _safe_print(f"  PyTorch: {torch.__version__}, CUDA: {torch.version.cuda}")
             return True
         else:
-            print("⚠ CUDA not available - performance will be significantly degraded")
-            print("  Install with: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio")
+            _safe_print("[WARN] CUDA not available - performance will be degraded")
+            _safe_print("  Install with: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio")
             return False
     except ImportError:
-        print("✗ PyTorch not installed")
+        _safe_print("[FAIL] PyTorch not installed")
         return False
 
 
@@ -96,13 +104,14 @@ def create_data_dirs():
     dirs = [
         "data/logs",
         "data/recordings",
+        "data/skills",
         "data/cache",
         "data/vault",
         "weights",
     ]
     for d in dirs:
         Path(d).mkdir(parents=True, exist_ok=True)
-    print("✓ Data directories created")
+    _safe_print("[OK] Data directories created")
 
 
 def run_server():
@@ -118,10 +127,10 @@ def run_server():
 
 def main():
     """Main entry point."""
-    print("╔══════════════════════════════════════════════════════════════╗")
-    print("║              NEXORA Desktop Automation Agent                ║")
-    print("║                    Server Startup                            ║")
-    print("╚══════════════════════════════════════════════════════════════╝")
+    _safe_print("================================================================")
+    _safe_print("              NEXORA Desktop Automation Agent                   ")
+    _safe_print("                    Server Startup                              ")
+    _safe_print("================================================================")
 
     # Check Python version
     if not check_python_version():

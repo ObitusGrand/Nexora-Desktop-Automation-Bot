@@ -11,7 +11,12 @@ Features:
 - Non-blocking async operation
 """
 
-import sounddevice as sd
+try:
+    import sounddevice as sd
+    SOUNDDEVICE_AVAILABLE = True
+except ImportError:
+    sd = None
+    SOUNDDEVICE_AVAILABLE = False
 import numpy as np
 import asyncio
 from typing import Optional, Callable, Any, Dict
@@ -63,8 +68,16 @@ class AudioStream:
         self._input_ref = None  # Weak reference for callback
         
         # Default devices
-        self._default_input_device = sd.default.device[0]
-        self._default_output_device = sd.default.device[1]
+        if SOUNDDEVICE_AVAILABLE:
+            try:
+                self._default_input_device = sd.default.device[0]
+                self._default_output_device = sd.default.device[1]
+            except Exception:
+                self._default_input_device = None
+                self._default_output_device = None
+        else:
+            self._default_input_device = None
+            self._default_output_device = None
     
     def _input_callback(self, indata: np.ndarray, frames: int, time, status):
         """Callback for audio input stream."""
@@ -75,29 +88,33 @@ class AudioStream:
             except Exception:
                 pass
     
-    def _output_callback(self, outdata: np.ndarray, frames: int, time, status):
+    def _output_callback(self, outdata: np.ndarray, frames: int, time_info, status):
         """Callback for audio output stream."""
         if self._output_queue is not None:
             try:
-                # Get data from queue, or fill with silence
-                try:
-                    data = self._output_queue.get_nowait()
-                    if len(data) < len(outdata):
-                        # Pad with silence
-                        outdata[:len(data)] = data
-                        outdata[len(data):] = 0
-                    else:
-                        outdata[:] = data[:len(outdata)]
-                except queue.Empty:
-                    # Fill with silence
-                    outdata.fill(0)
+                data = self._output_queue.get_nowait()
+                if isinstance(data, bytes):
+                    arr = np.frombuffer(data, dtype=np.float32)
+                    if self.dtype == np.int16:
+                        arr = np.clip(arr * 32767.0, -32768, 32767).astype(np.int16)
+                else:
+                    arr = np.asarray(data, dtype=self.dtype).reshape(-1)
+                flat_out = outdata.reshape(-1)
+                n = min(len(arr), len(flat_out))
+                flat_out[:n] = arr[:n]
+                if n < len(flat_out):
+                    flat_out[n:] = 0
+            except queue.Empty:
+                outdata.fill(0)
             except Exception:
                 outdata.fill(0)
-    
+        else:
+            outdata.fill(0)
+
     async def start(self, input_queue: queue.Queue, output_queue: queue.Queue) -> None:
         """
         Start both input and output streams.
-        
+
         Args:
             input_queue: Queue for incoming audio chunks (from microphone)
             output_queue: Queue for outgoing audio chunks (to speakers)
@@ -105,37 +122,31 @@ class AudioStream:
         self._input_queue = input_queue
         self._output_queue = output_queue
         self._running = True
-        
+
+        if not SOUNDDEVICE_AVAILABLE:
+            raise RuntimeError("sounddevice is not installed")
+
         try:
-            # Start output stream first (so we can play audio while listening)
-            self._stream = sd.Stream(
+            self._stream = sd.OutputStream(
                 samplerate=self.sample_rate,
                 blocksize=self.block_size,
                 channels=self.channels,
                 dtype=self.dtype,
-                input=True,
-                output=True,
                 callback=self._output_callback,
             )
-            
-            # Actually we need two streams or a combined approach
-            # Let's use the built-in full-duplex capability
-            if self._stream.active is False:
+            if not self._stream.active:
                 self._stream.start()
-            
-            # Also start an input stream for microphone
-            self._input_stream = sd.Stream(
+
+            self._input_stream = sd.InputStream(
                 samplerate=self.sample_rate,
                 blocksize=self.block_size,
                 channels=self.channels,
                 dtype=self.dtype,
-                input=True,
                 callback=self._input_callback,
             )
-            
-            if self._input_stream.active is False:
+            if not self._input_stream.active:
                 self._input_stream.start()
-                
+
         except Exception as e:
             print(f"Audio stream start error: {e}")
             await self.stop()
@@ -211,6 +222,8 @@ class AudioStream:
     
     def get_device_info(self) -> Dict[str, Any]:
         """Get information about audio devices."""
+        if not SOUNDDEVICE_AVAILABLE:
+            return {}
         try:
             input_info = sd.query_devices(self._default_input_device, 'input')
             output_info = sd.query_devices(self._default_output_device, 'output')

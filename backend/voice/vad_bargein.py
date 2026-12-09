@@ -143,14 +143,20 @@ class SileroVAD:
         # Get speech probability
         if self._model is not None and SILERO_AVAILABLE:
             try:
-                # Silero VAD expects float32 tensor
-                audio_tensor = torch.from_numpy(audio_chunk.astype(np.float32) / 32768.0)
-                if len(audio_tensor.shape) == 1:
-                    audio_tensor = audio_tensor.unsqueeze(0)
-                
-                # Run model
+                if np.issubdtype(audio_chunk.dtype, np.floating):
+                    float_samples = audio_chunk.astype(np.float32)
+                else:
+                    float_samples = audio_chunk.astype(np.float32) / 32768.0
+                # Silero VAD at 16 kHz expects 512 samples (or 256 at 8 kHz)
+                expected_len = 512 if self.sample_rate == 16000 else 256
+                if len(float_samples) < expected_len:
+                    float_samples = np.pad(float_samples, (0, expected_len - len(float_samples)))
+                elif len(float_samples) > expected_len:
+                    float_samples = float_samples[:expected_len]
+
+                audio_tensor = torch.from_numpy(float_samples).unsqueeze(0)
                 with torch.no_grad():
-                    prob = self._model(audio_tensor, self.sample_rate).item()
+                    prob = float(self._model(audio_tensor, self.sample_rate).item())
             except Exception:
                 prob = self._energy_based_vad(audio_chunk)
         else:
@@ -261,6 +267,7 @@ class BargeInController:
         self,
         vad_result: VADResult,
         transcribed_text: Optional[str] = None,
+        audio_chunk: Optional[np.ndarray] = None,
     ) -> bool:
         """
         Determine if barge-in should be triggered.
@@ -268,6 +275,7 @@ class BargeInController:
         Args:
             vad_result: VAD analysis result
             transcribed_text: Optional transcribed text (for backchannel check)
+            audio_chunk: Optional audio chunk for echo cancellation level check
         
         Returns:
             True if barge-in should be triggered
@@ -286,8 +294,8 @@ class BargeInController:
         if not vad_result.is_speech:
             return False
         
-        # Check for echo cancellation
-        if self._check_echo_cancellation(np.zeros(1)):  # Placeholder
+        # Check for echo cancellation when audio chunk is provided
+        if audio_chunk is not None and self._check_echo_cancellation(audio_chunk):
             return False
         
         # If TTS is playing, check for backchannel
@@ -347,7 +355,7 @@ class VADPipeline:
         """
         vad_result = self.vad.analyze(audio_chunk)
         vad_result.should_barge_in = self.barge_in.should_barge_in(
-            vad_result, transcribed_text
+            vad_result, transcribed_text, audio_chunk=audio_chunk
         )
         return vad_result
     

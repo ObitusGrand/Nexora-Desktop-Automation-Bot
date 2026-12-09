@@ -26,9 +26,16 @@ from pathlib import Path
 from typing import Optional, Dict, Any, List
 from datetime import datetime
 
-from cryptography.fernet import Fernet
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+try:
+    from cryptography.fernet import Fernet
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    CRYPTOGRAPHY_AVAILABLE = True
+except ImportError:
+    Fernet = None
+    hashes = None
+    PBKDF2HMAC = None
+    CRYPTOGRAPHY_AVAILABLE = False
 
 # Try to import keyring for OS keyring storage
 try:
@@ -67,6 +74,8 @@ class VaultKeyManager:
         Returns:
             Fernet-compatible key (32 bytes, base64-encoded)
         """
+        if not CRYPTOGRAPHY_AVAILABLE:
+            raise ImportError("cryptography is required for VaultKeyManager")
         if self._cached_key:
             return self._cached_key
         
@@ -172,6 +181,8 @@ class StructuredVault:
             master_key: Fernet key (32 bytes, base64-encoded). If None, uses keyring.
             password: Password for key derivation (alternative to master_key)
         """
+        if not CRYPTOGRAPHY_AVAILABLE:
+            raise ImportError("cryptography is required for StructuredVault")
         self.db_path = Path(db_path) if db_path else DEFAULT_VAULT_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         
@@ -181,7 +192,13 @@ class StructuredVault:
         if master_key:
             self._key = master_key
         elif password:
-            self._key, _ = self.key_manager.derive_key_from_password(password)
+            salt_path = self.db_path.with_suffix(self.db_path.suffix + ".salt")
+            if salt_path.exists():
+                salt = salt_path.read_bytes()
+                self._key, _ = self.key_manager.derive_key_from_password(password, salt=salt)
+            else:
+                self._key, salt = self.key_manager.derive_key_from_password(password)
+                salt_path.write_bytes(salt)
         else:
             self._key = self.key_manager.get_or_create_key()
         
@@ -193,34 +210,31 @@ class StructuredVault:
     def _init_db(self):
         """Initialize the SQLite database schema."""
         conn = sqlite3.connect(str(self.db_path))
-        cursor = conn.cursor()
-        
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS profile_fields (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                field_name TEXT UNIQUE NOT NULL,
-                field_value_encrypted TEXT NOT NULL,
-                field_type TEXT DEFAULT 'text',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                metadata TEXT DEFAULT '{}'
-            )
-        """)
-        
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS vault_metadata (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            )
-        """)
-        
-        # Store creation timestamp
-        cursor.execute("""
-            INSERT OR IGNORE INTO vault_metadata (key, value) VALUES ('created_at', ?)
-        """, (datetime.now().isoformat(),))
-        
-        conn.commit()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS profile_fields (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    field_name TEXT UNIQUE NOT NULL,
+                    field_value_encrypted TEXT NOT NULL,
+                    field_type TEXT DEFAULT 'text',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    metadata TEXT DEFAULT '{}'
+                )
+            """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS vault_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+            """)
+            cursor.execute("""
+                INSERT OR IGNORE INTO vault_metadata (key, value) VALUES ('created_at', ?)
+            """, (datetime.now().isoformat(),))
+            conn.commit()
+        finally:
+            conn.close()
     
     def _encrypt(self, value: str) -> str:
         """Encrypt a value using Fernet."""
@@ -250,20 +264,20 @@ class StructuredVault:
             metadata_json = json.dumps(metadata or {})
             
             conn = sqlite3.connect(str(self.db_path))
-            cursor = conn.cursor()
-            
-            cursor.execute("""
-                INSERT INTO profile_fields (field_name, field_value_encrypted, field_type, created_at, updated_at, metadata)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(field_name) DO UPDATE SET
-                    field_value_encrypted = excluded.field_value_encrypted,
-                    field_type = excluded.field_type,
-                    updated_at = excluded.updated_at,
-                    metadata = excluded.metadata
-            """, (field_name, encrypted, field_type, now, now, metadata_json))
-            
-            conn.commit()
-            conn.close()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    INSERT INTO profile_fields (field_name, field_value_encrypted, field_type, created_at, updated_at, metadata)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(field_name) DO UPDATE SET
+                        field_value_encrypted = excluded.field_value_encrypted,
+                        field_type = excluded.field_type,
+                        updated_at = excluded.updated_at,
+                        metadata = excluded.metadata
+                """, (field_name, encrypted, field_type, now, now, metadata_json))
+                conn.commit()
+            finally:
+                conn.close()
             return True
         except Exception as e:
             print(f"Failed to set field {field_name}: {e}")
@@ -281,14 +295,15 @@ class StructuredVault:
         """
         try:
             conn = sqlite3.connect(str(self.db_path))
-            cursor = conn.cursor()
-            
-            cursor.execute(
-                "SELECT field_value_encrypted FROM profile_fields WHERE field_name = ?",
-                (field_name,)
-            )
-            row = cursor.fetchone()
-            conn.close()
+            try:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT field_value_encrypted FROM profile_fields WHERE field_name = ?",
+                    (field_name,)
+                )
+                row = cursor.fetchone()
+            finally:
+                conn.close()
             
             if row:
                 return self._decrypt(row[0])
@@ -307,16 +322,18 @@ class StructuredVault:
         result = {}
         try:
             conn = sqlite3.connect(str(self.db_path))
-            cursor = conn.cursor()
-            
-            cursor.execute("SELECT field_name, field_value_encrypted FROM profile_fields")
-            for row in cursor.fetchall():
+            try:
+                cursor = conn.cursor()
+                cursor.execute("SELECT field_name, field_value_encrypted FROM profile_fields")
+                rows = cursor.fetchall()
+            finally:
+                conn.close()
+
+            for row in rows:
                 try:
                     result[row[0]] = self._decrypt(row[1])
                 except Exception:
                     pass
-            
-            conn.close()
         except Exception as e:
             print(f"Failed to get all fields: {e}")
         
@@ -326,10 +343,12 @@ class StructuredVault:
         """Delete a profile field."""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM profile_fields WHERE field_name = ?", (field_name,))
-            conn.commit()
-            conn.close()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("DELETE FROM profile_fields WHERE field_name = ?", (field_name,))
+                conn.commit()
+            finally:
+                conn.close()
             return True
         except Exception as e:
             print(f"Failed to delete field {field_name}: {e}")
@@ -339,10 +358,12 @@ class StructuredVault:
         """Check if a field exists."""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            cursor = conn.cursor()
-            cursor.execute("SELECT 1 FROM profile_fields WHERE field_name = ?", (field_name,))
-            exists = cursor.fetchone() is not None
-            conn.close()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("SELECT 1 FROM profile_fields WHERE field_name = ?", (field_name,))
+                exists = cursor.fetchone() is not None
+            finally:
+                conn.close()
             return exists
         except Exception:
             return False

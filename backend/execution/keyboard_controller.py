@@ -17,8 +17,19 @@ import time
 import string
 from typing import Optional
 
-import pyautogui
-import pyperclip
+try:
+    import pyautogui
+    PYAUTOGUI_AVAILABLE = True
+except ImportError:
+    pyautogui = None
+    PYAUTOGUI_AVAILABLE = False
+
+try:
+    import pyperclip
+    PYPERCLIP_AVAILABLE = True
+except ImportError:
+    pyperclip = None
+    PYPERCLIP_AVAILABLE = False
 
 
 # --- Configuration ---
@@ -89,8 +100,14 @@ class KeyboardController:
         if clear_field:
             self.clear_field()
         
-        # Use clipboard injection for long text
-        if len(text) >= self.clipboard_threshold:
+        # Use clipboard injection for long text, multiline text, or non-ASCII text
+        requires_clipboard = (
+            len(text) >= self.clipboard_threshold
+            or "\n" in text
+            or "\r" in text
+            or any(ord(ch) > 127 for ch in text)
+        )
+        if requires_clipboard and PYPERCLIP_AVAILABLE:
             self._type_via_clipboard(text)
         else:
             self._type_character_by_character(text)
@@ -104,6 +121,8 @@ class KeyboardController:
         - Occasional longer pauses (simulating thought)
         - Key hold duration (10ms)
         """
+        if not PYAUTOGUI_AVAILABLE:
+            return
         for i, char in enumerate(text):
             # Type the character
             pyautogui.write(char, interval=0)
@@ -123,6 +142,8 @@ class KeyboardController:
         
         Faster and more reliable for long text blocks.
         """
+        if not PYAUTOGUI_AVAILABLE or not PYPERCLIP_AVAILABLE:
+            return
         # Save current clipboard content
         try:
             original_clipboard = pyperclip.paste()
@@ -137,9 +158,13 @@ class KeyboardController:
         
         # Small delay for paste to complete
         time.sleep(0.1)
-        
-        # Restore original clipboard (optional)
-        # pyperclip.copy(original_clipboard)
+
+        # Restore original clipboard
+        try:
+            if original_clipboard is not None:
+                pyperclip.copy(original_clipboard)
+        except Exception:
+            pass
     
     def clear_field(self) -> None:
         """
@@ -147,9 +172,11 @@ class KeyboardController:
         
         Uses Ctrl+A -> Backspace pattern for reliability.
         """
+        if not PYAUTOGUI_AVAILABLE:
+            return
         # Select all
         pyautogui.hotkey('ctrl', 'a')
-        time.sleep(self.DEFAULT_FIELD_CLEAR_DELAY_MS / 1000.0)
+        time.sleep(DEFAULT_FIELD_CLEAR_DELAY_MS / 1000.0)
         
         # Delete selection
         pyautogui.press('backspace')
@@ -162,6 +189,8 @@ class KeyboardController:
         Args:
             key: Key name (e.g., 'enter', 'tab', 'escape', 'space')
         """
+        if not PYAUTOGUI_AVAILABLE:
+            return
         pyautogui.press(key)
         time.sleep(self.keydown_duration_ms / 1000.0)
     
@@ -172,6 +201,8 @@ class KeyboardController:
         Args:
             *keys: Keys to press (e.g., 'ctrl', 'c')
         """
+        if not PYAUTOGUI_AVAILABLE:
+            return
         pyautogui.hotkey(*keys)
         time.sleep(0.05)
     

@@ -6,13 +6,23 @@ Target: <50ms capture-to-numpy-array latency.
 """
 
 import ctypes
+try:
+    import ctypes.wintypes
+except Exception:
+    pass
 import logging
 import time
 from dataclasses import dataclass
 from typing import Optional
 
-import mss
-import mss.windows
+try:
+    import mss
+    import mss.windows
+    MSS_AVAILABLE = True
+except ImportError:
+    mss = None
+    MSS_AVAILABLE = False
+
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -82,9 +92,9 @@ class DPIAwareness:
             shcore = ctypes.windll.shcore
             user32 = ctypes.windll.user32
 
-            # Try SetProcessDpiAwarenessContext first (Win10 1703+)
-            if per_monitor_v2 and hasattr(shcore, 'SetProcessDpiAwarenessContext'):
-                result = shcore.SetProcessDpiAwarenessContext(
+            # Try SetProcessDpiAwarenessContext first (user32.dll, Win10 1703+)
+            if per_monitor_v2 and hasattr(user32, 'SetProcessDpiAwarenessContext'):
+                result = user32.SetProcessDpiAwarenessContext(
                     cls.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
                 )
                 if result:
@@ -173,10 +183,23 @@ class ScreenCapture:
         self.min_frame_interval = 1.0 / target_fps
         self._last_capture_time = 0.0
 
-        # Initialize MSS
-        self._sct = mss.mss()
-        self._monitors = self._sct.monitors  # List of monitor dicts
-        self._monitor_infos = self._build_monitor_infos()
+        # Initialize MSS (or fallback to screen dimensions via PIL/ctypes)
+        if MSS_AVAILABLE:
+            self._sct = mss.mss()
+            self._monitors = self._sct.monitors  # List of monitor dicts
+            self._monitor_infos = self._build_monitor_infos()
+        else:
+            self._sct = None
+            width, height = 1920, 1080
+            try:
+                if hasattr(ctypes, 'windll'):
+                    width = ctypes.windll.user32.GetSystemMetrics(0) or 1920
+                    height = ctypes.windll.user32.GetSystemMetrics(1) or 1080
+            except Exception:
+                pass
+            mon = {"left": 0, "top": 0, "width": width, "height": height}
+            self._monitors = [mon, mon]
+            self._monitor_infos = self._build_monitor_infos()
 
         logger.info(f"ScreenCapture initialized: {len(self._monitor_infos)} monitor(s) detected")
         for mi in self._monitor_infos:
@@ -330,13 +353,22 @@ class ScreenCapture:
             else:
                 capture_region = monitor
 
-            # Capture using mss (returns BGRA)
-            screenshot = self._sct.grab(capture_region)
-
-            # Convert to numpy array (BGR for OpenCV compatibility)
-            # mss returns BGRA, we drop alpha channel
-            img = np.array(screenshot)
-            img_bgr = img[:, :, :3]  # Drop alpha channel
+            # Capture using mss (or PIL.ImageGrab fallback)
+            if self._sct is not None:
+                screenshot = self._sct.grab(capture_region)
+                img = np.array(screenshot)
+                img_bgr = img[:, :, :3]  # Drop alpha channel
+            else:
+                from PIL import ImageGrab
+                bbox = (
+                    capture_region["left"],
+                    capture_region["top"],
+                    capture_region["left"] + capture_region["width"],
+                    capture_region["top"] + capture_region["height"],
+                )
+                pil_img = ImageGrab.grab(bbox=bbox)
+                img_rgb = np.array(pil_img)
+                img_bgr = img_rgb[:, :, ::-1].copy()
 
             capture_time_ms = (time.perf_counter() - capture_start) * 1000
             self._last_capture_time = time.time()

@@ -137,11 +137,15 @@ class VectorStore:
             List of matching memories with scores
         """
         try:
+            total = self.count()
+            if total <= 0:
+                return []
             where = filter_metadata if filter_metadata else None
-            
+            effective_n = max(1, min(n_results, total))
+
             results = self._collection.query(
                 query_texts=[query],
-                n_results=n_results,
+                n_results=effective_n,
                 where=where,
             )
             

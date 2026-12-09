@@ -21,12 +21,12 @@ def calculate_iou(box1: list[int], box2: list[int]) -> float:
 
     intersection = max(0, x2 - x1) * max(0, y2 - y1)
 
-    area1 = (box1[2] - box1[0]) * (box1[3] - box1[1])
-    area2 = (box2[2] - box2[0]) * (box2[3] - box2[1])
+    area1 = max(0, box1[2] - box1[0]) * max(0, box1[3] - box1[1])
+    area2 = max(0, box2[2] - box2[0]) * max(0, box2[3] - box2[1])
 
     union = area1 + area2 - intersection
-    if union == 0:
-        return 0
+    if union <= 0:
+        return 0.0
     return intersection / union
 
 
@@ -111,8 +111,8 @@ def fuse_perceptions(uia_elements: list, vision_elements: list, iou_threshold: f
             "source": "uia",
             "type": _get_type(uia),
             "label": _get_label(uia),
-            "bbox": uia_box,
-            "center": _get_center(uia),
+            "bbox": [int(v) for v in uia_box],
+            "center": [int(v) for v in _get_center(uia)],
         })
 
     # 2. Add non-overlapping vision elements

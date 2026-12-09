@@ -18,6 +18,15 @@ from dataclasses import dataclass
 from backend.memory_vault.structured_db import StructuredVault, VaultKeyManager
 
 
+# Aliases between FormMapper keys and StructuredVault.STANDARD_FIELDS
+VAULT_KEY_ALIASES = {
+    'name': ['full_name', 'name'],
+    'prn_roll': ['prn', 'prn_roll'],
+    'github': ['github_url', 'github'],
+    'linkedin': ['linkedin_url', 'linkedin'],
+    'dob': ['date_of_birth', 'dob'],
+}
+
 # Standard form field labels and their corresponding vault keys
 FIELD_LABEL_MAP = {
     'name': ['full_name', 'name', 'username', 'first_name', 'last_name'],
@@ -36,7 +45,7 @@ FIELD_LABEL_MAP = {
 VALIDATION_PATTERNS = {
     'email': r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
     'phone': r'^(\+\d{1,3}[- ]?)?\d{3,4}[- ]?\d{3,4}[- ]?\d{3,4}$',
-    'prn_roll': r'^\d{6,10}$',
+    'prn_roll': r'^[A-Za-z0-9-]{4,16}$',
     'zip_code': r'^\d{5}(-\d{4})?$',
     'age': r'^\d{1,3}$',
     'positive_int': r'^\d+$',
@@ -90,43 +99,57 @@ class FormMapper:
     def match_label_to_key(self, label: str) -> Optional[FieldMatch]:
         """
         Map a form field label to a vault key.
-        
+
         Args:
             label: Extracted screen label (e.g., "Enter your Roll Number")
-        
+
         Returns:
             FieldMatch if matched, None otherwise
         """
         label_lower = label.lower().strip()
-        
-        # Direct keyword match
+        if not label_lower:
+            return None
+
+        best_match: Optional[FieldMatch] = None
+        best_score = 0.0
+
         for key, keywords in FIELD_LABEL_MAP.items():
             for kw in keywords:
-                if kw in label_lower or label_lower in kw:
-                    # Compute confidence based on keyword match strength
-                    matched_words = sum(1 for w in label_lower.split() if w in kw or kw in w)
-                    confidence = min(matched_words / max(1, len(label_lower.split())), 1.0)
-                    
-                    if confidence > 0.2:  # Threshold
-                        return FieldMatch(
-                            label=label,
-                            key=key,
-                            confidence=confidence,
-                            field_type=self._infer_field_type(key),
-                        )
-        
-        # Try semantic similarity via keyword overlap
-        # Check if label contains vault key names
+                kw_norm = kw.replace('_', ' ')
+                score = 0.0
+                if label_lower == kw or label_lower == kw_norm:
+                    score = 1.0
+                elif re.search(rf'\b{re.escape(kw_norm)}\b', label_lower) or re.search(rf'\b{re.escape(kw)}\b', label_lower):
+                    # Exact keyword or phrase present inside the prompt
+                    score = 0.85
+                elif kw_norm in label_lower or label_lower in kw_norm:
+                    matched_words = sum(1 for w in label_lower.split() if w in kw_norm or kw_norm in w)
+                    ratio = matched_words / max(1, len(label_lower.split()))
+                    score = max(0.6, min(ratio, 0.8))
+
+                if score > best_score and score > 0.2:
+                    best_score = score
+                    best_match = FieldMatch(
+                        label=label,
+                        key=key,
+                        confidence=score,
+                        field_type=self._infer_field_type(key),
+                    )
+
+        if best_match is not None:
+            return best_match
+
+        # Fallback: check if label contains vault key parts
         for key in FIELD_LABEL_MAP.keys():
             key_parts = key.replace('_', ' ').split()
             if any(part in label_lower for part in key_parts):
                 return FieldMatch(
                     label=label,
                     key=key,
-                    confidence=0.5,
+                    confidence=0.55,
                     field_type=self._infer_field_type(key),
                 )
-        
+
         return None
     
     def _infer_field_type(self, key: str) -> str:
@@ -171,7 +194,7 @@ class FormMapper:
             else:
                 return {
                     'valid': False,
-                    'errors': ['PRN/Roll number must be 6-10 digits'],
+                    'errors': ['PRN/Roll number must be 4-16 alphanumeric characters'],
                     'normalized': value,
                 }
         
@@ -236,17 +259,27 @@ class FormMapper:
             'normalized': normalized,
         }
     
+    def _get_vault_value_with_aliases(self, key: str) -> Optional[str]:
+        """Look up a key in the vault, checking canonical STANDARD_FIELDS aliases."""
+        val = self.vault.get_field(key)
+        if val:
+            return val
+        for alias in VAULT_KEY_ALIASES.get(key, []):
+            val = self.vault.get_field(alias)
+            if val:
+                return val
+        return None
+
     def needs_vault_prefill(self, key: str) -> bool:
         """Check if a field should be pre-filled from vault."""
-        # Always attempt pre-fill for standard deterministic fields
-        if key in StructuredVault.STANDARD_FIELDS:
-            existing = self.vault.get_field(key)
+        if key in StructuredVault.STANDARD_FIELDS or key in VAULT_KEY_ALIASES:
+            existing = self._get_vault_value_with_aliases(key)
             return existing is not None and existing != ''
         return False
-    
+
     def get_vault_prefill(self, key: str) -> Optional[str]:
         """Get vault value for pre-filling."""
-        return self.vault.get_field(key)
+        return self._get_vault_value_with_aliases(key)
     
     def should_ask_confirmation(self, key: str, action: str = 'submit') -> bool:
         """
@@ -332,8 +365,8 @@ class FormMapper:
         }
         
         for match in matches:
-            if match.confidence > 0.5 and match.key:
-                vault_value = self.vault.get_field(match.key)
+            if match.confidence >= 0.5 and match.key:
+                vault_value = self._get_vault_value_with_aliases(match.key)
                 if vault_value:
                     instructions['pre_fill'].append({
                         'key': match.key,
@@ -350,6 +383,33 @@ class FormMapper:
                     })
         
         return instructions
+
+    def match_option_to_element(
+        self,
+        desired_option: str,
+        elements: List[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Ground a radio button, checkbox, or dropdown option value via SoM elements.
+        """
+        target_norm = (desired_option or "").strip().lower()
+        if not target_norm:
+            return None
+
+        best_elem: Optional[Dict[str, Any]] = None
+        best_score = 0.0
+        for elem in elements:
+            label = str(elem.get("label", "")).strip().lower()
+            if not label:
+                continue
+            if label == target_norm:
+                return elem
+            if target_norm in label or label in target_norm:
+                score = len(target_norm) / max(1, len(label))
+                if score > best_score:
+                    best_score = score
+                    best_elem = elem
+        return best_elem
 
 
 if __name__ == "__main__":

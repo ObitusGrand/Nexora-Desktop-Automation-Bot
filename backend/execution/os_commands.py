@@ -30,7 +30,14 @@ class OSCommandExecutor:
     """
     
     def __init__(self):
-        self._windows_search_available = self._check_windows_search()
+        self._windows_search_available_cache: Optional[bool] = None
+
+    @property
+    def _windows_search_available(self) -> bool:
+        """Lazily check whether Windows Search service is running."""
+        if self._windows_search_available_cache is None:
+            self._windows_search_available_cache = self._check_windows_search()
+        return self._windows_search_available_cache
     
     def _check_windows_search(self) -> bool:
         """Check if Windows Search indexing is available."""
@@ -102,7 +109,14 @@ class OSCommandExecutor:
             True if successful, False otherwise
         """
         try:
-            os.startfile(url)
+            cleaned = (url or "").strip()
+            if not cleaned:
+                return False
+            if not cleaned.startswith(("http://", "https://")):
+                if "://" in cleaned:
+                    return False
+                cleaned = "https://" + cleaned
+            os.startfile(cleaned)
             return True
         except Exception as e:
             print(f"Failed to open URL {url}: {e}")
@@ -174,12 +188,13 @@ class OSCommandExecutor:
             return self._fallback_search(query, max_results)
         
         try:
-            # Use PowerShell to query Windows Search
+            # Escape single quotes for safe PowerShell interpolation
+            safe_query = query.replace("'", "''")
             ps_command = f"""
-            $query = "{query}"
+            $query = '{safe_query}'
             $search = New-Object -ComObject WScript.Shell
             $folder = $search.SpecialFolders("MyDocuments")
-            Get-ChildItem -Path "$folder" -Recurse -Filter "*$query*" -ErrorAction SilentlyContinue | Select-Object -First {max_results} -ExpandProperty FullName
+            Get-ChildItem -Path "$folder" -Recurse -Filter "*$query*" -ErrorAction SilentlyContinue | Select-Object -First {int(max_results)} -ExpandProperty FullName
             """
             
             result = subprocess.run(

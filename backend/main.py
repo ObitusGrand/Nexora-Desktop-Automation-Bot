@@ -12,59 +12,59 @@ import sys
 
 if sys.platform == "win32":
     try:
-        # SetProcessDpiAwarenessContext: DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
-        # Value -4 = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (Windows 10 1703+)
         ctypes.windll.shcore.SetProcessDpiAwareness(2)  # PROCESS_PER_MONITOR_DPI_AWARE
         print("[DPI] SetProcessDpiAwareness(2) - Per-monitor DPI awareness enabled")
     except Exception as e:
         print(f"[DPI] Warning: Failed to set DPI awareness: {e}")
 
 import asyncio
-import json
 import logging
 import secrets
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime
-from typing import Any
+from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from loguru import logger
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from backend.config import settings, print_startup_banner, validate_environment
-from backend.core.interrupt_bus import (
-    InterruptBus,
-    InterruptSource,
-    AgentState,
-    get_interrupt_bus,
-    create_interrupt_bus,
-)
+from backend.config import print_startup_banner, settings, validate_environment
+from backend.core.interrupt_bus import AgentState, InterruptBus, InterruptSource
+from backend.core.orchestrator import NexoraOrchestrator, get_orchestrator
+
+try:
+    from loguru import logger
+    LOGURU_AVAILABLE = True
+except ImportError:
+    LOGURU_AVAILABLE = False
+    logging.basicConfig(
+        level=getattr(logging, settings.log_level, logging.INFO),
+        format="%(asctime)s | %(levelname)-8s | %(name)s:%(funcName)s:%(lineno)d - %(message)s",
+    )
+    logger = logging.getLogger("nexora")
 
 
 # ============================================================
 # Logging Configuration
 # ============================================================
-logger.remove()
-logger.add(
-    sys.stdout,
-    level=settings.log_level,
-    format="<green>{time:HH:mm:ss.SSS}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>",
-    colorize=True,
-)
-
-# Also add file logging
 settings.data_path.joinpath("logs").mkdir(exist_ok=True)
-logger.add(
-    settings.data_path / "logs" / "nexora_{time:YYYY-MM-DD}.log",
-    level="DEBUG",
-    rotation="1 day",
-    retention="7 days",
-    compression="zip",
-    format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {name}:{function}:{line} - {message}",
-)
+if LOGURU_AVAILABLE:
+    logger.remove()
+    logger.add(
+        sys.stdout,
+        level=settings.log_level,
+        format="<green>{time:HH:mm:ss.SSS}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>",
+        colorize=True,
+    )
+    logger.add(
+        settings.data_path / "logs" / "nexora_{time:YYYY-MM-DD}.log",
+        level="DEBUG",
+        rotation="1 day",
+        retention="7 days",
+        compression="zip",
+        format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {name}:{function}:{line} - {message}",
+    )
 
 
 # ============================================================
@@ -107,7 +107,7 @@ class ConnectionManager:
     async def broadcast(self, message: dict) -> None:
         """Broadcast message to all connected clients."""
         disconnected = []
-        for client_id, websocket in self.active_connections.items():
+        for client_id, websocket in list(self.active_connections.items()):
             try:
                 await websocket.send_json(message)
             except Exception as e:
@@ -153,14 +153,11 @@ async def verify_session_token(
 
 async def verify_ws_token(websocket: WebSocket) -> bool:
     """Verify session token from WebSocket query parameter or first message."""
-    # Check query parameter first
     token = websocket.query_params.get("token")
     if token and token == settings.session_token:
         return True
 
-    # Otherwise wait for first message with auth
     try:
-        # Wait for auth message with timeout
         data = await asyncio.wait_for(websocket.receive_json(), timeout=5.0)
         if data.get("type") == "auth" and data.get("token") == settings.session_token:
             return True
@@ -176,7 +173,6 @@ async def verify_ws_token(websocket: WebSocket) -> bool:
 # Pydantic Models
 # ============================================================
 class AgentStateMessage(BaseModel):
-    """Agent state transition message."""
     type: str = "state"
     state: str
     timestamp: float = Field(default_factory=time.time)
@@ -184,7 +180,6 @@ class AgentStateMessage(BaseModel):
 
 
 class InterruptMessage(BaseModel):
-    """Interrupt event message."""
     type: str = "interrupt"
     source: str
     message: str
@@ -193,20 +188,17 @@ class InterruptMessage(BaseModel):
 
 
 class PingMessage(BaseModel):
-    """Ping/pong message."""
     type: str = "ping"
     timestamp: float = Field(default_factory=time.time)
 
 
 class PongMessage(BaseModel):
-    """Pong response message."""
     type: str = "pong"
     timestamp: float = Field(default_factory=time.time)
     server_time: float = Field(default_factory=time.time)
 
 
 class CommandMessage(BaseModel):
-    """Incoming command message."""
     type: str = "command"
     command: str
     payload: dict = Field(default_factory=dict)
@@ -214,7 +206,6 @@ class CommandMessage(BaseModel):
 
 
 class ResponseMessage(BaseModel):
-    """Response to command."""
     type: str = "response"
     request_id: str
     success: bool
@@ -222,48 +213,112 @@ class ResponseMessage(BaseModel):
     error: str | None = None
 
 
+class TaskExecuteRequest(BaseModel):
+    command: str
+    payload: dict = Field(default_factory=dict)
+    async_mode: bool = False
+
+
+class ConfirmationDecisionRequest(BaseModel):
+    approved: bool
+
+
+class VaultFieldRequest(BaseModel):
+    field_name: str
+    value: str
+    field_type: str = "text"
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class VectorMemoryRequest(BaseModel):
+    text: str
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class MemoryProposalDecisionRequest(BaseModel):
+    accepted: bool
+
+
+class ShadowCaptureRequest(BaseModel):
+    label: str
+    value: str
+    source: str = "manual_fill"
+
+
+class FormAutofillRequest(BaseModel):
+    fields: Optional[List[Dict[str, Any]]] = None
+    auto_submit: bool = False
+
+
+class ScheduleTaskRequest(BaseModel):
+    task_id: str
+    command: str
+    trigger: str = "interval"
+    trigger_kwargs: Dict[str, Any] = Field(default_factory=dict)
+
+
+class VoiceTranscriptRequest(BaseModel):
+    text: str
+    duration_ms: float = 1000.0
+
+
+class DemoEventRequest(BaseModel):
+    action_type: str
+    process_name: str
+    element_role: str
+    element_label: str = ""
+    window_title: str = ""
+    cursor_pos: List[int] = Field(default_factory=lambda: [0, 0])
+    value: Optional[str] = None
+    capture_crop: bool = False
+
+
+class CompileSkillRequest(BaseModel):
+    skill_name: Optional[str] = None
+    use_llm: bool = False
+    save: bool = True
+
+
+class ReplaySkillRequest(BaseModel):
+    params: Dict[str, str] = Field(default_factory=dict)
+
+
+class SkillProposalDecisionRequest(BaseModel):
+    accepted: bool
+
+
 # ============================================================
-# Global Interrupt Bus Integration
+# Global Orchestrator & Interrupt Bus Wiring
 # ============================================================
-_interrupt_bus: InterruptBus | None = None
+_orchestrator_unsubscribe = None
 
 
 def get_bus() -> InterruptBus:
-    global _interrupt_bus
-    if _interrupt_bus is None:
-        _interrupt_bus = create_interrupt_bus()
-    return _interrupt_bus
+    return get_orchestrator().interrupt_bus
 
 
-# Subscribe to interrupt bus for WebSocket broadcasting
-def setup_interrupt_subscription():
-    """Set up interrupt bus subscription for broadcasting."""
-    bus = get_bus()
+def setup_orchestrator_subscriptions(orchestrator: NexoraOrchestrator) -> None:
+    """Wire orchestrator events and bus state changes to WebSocket broadcasts."""
+    global _orchestrator_unsubscribe
+    if _orchestrator_unsubscribe is not None:
+        _orchestrator_unsubscribe()
 
-    def on_interrupt(event):
-        # Broadcast interrupt to all connected clients
-        msg = InterruptMessage(
-            source=event.source.value,
-            message=event.message,
-            timestamp=event.timestamp,
-            metadata=event.metadata,
-        )
-        asyncio.create_task(manager.broadcast(msg.model_dump()))
+    async def on_orch_event(event: Dict[str, Any]) -> None:
+        await manager.broadcast(event)
 
-    bus.subscribe(on_interrupt)
+    _orchestrator_unsubscribe = orchestrator.subscribe(on_orch_event)
 
-    # Also subscribe to state changes
-    async def broadcast_state(state: AgentState):
-        msg = AgentStateMessage(state=state.value)
-        await manager.broadcast(msg.model_dump())
+    bus = orchestrator.interrupt_bus
+    if not getattr(bus, "_nexora_ws_wrapped", False):
+        original_set_state = bus.set_state
 
-    original_set_state = bus.set_state
+        async def wrapped_set_state(new_state: AgentState):
+            await original_set_state(new_state)
+            msg = AgentStateMessage(state=new_state.value)
+            await manager.broadcast(msg.model_dump())
 
-    async def wrapped_set_state(new_state: AgentState):
-        await original_set_state(new_state)
-        await broadcast_state(new_state)
-
-    bus.set_state = wrapped_set_state
+        bus.set_state = wrapped_set_state
+        bus._nexora_ws_wrapped = True
 
 
 # ============================================================
@@ -272,39 +327,27 @@ def setup_interrupt_subscription():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
-    global _interrupt_bus
-
-    # Startup
     logger.info("Starting NEXORA daemon...")
-
-    # Print startup banner
     print_startup_banner()
 
-    # Validate environment
     issues = validate_environment()
     if issues:
         for issue in issues:
             logger.warning(f"Startup issue: {issue}")
 
-    # Create and start interrupt bus
-    _interrupt_bus = create_interrupt_bus()
-    _interrupt_bus.start()
-    setup_interrupt_subscription()
-
-    # Set initial state
-    await _interrupt_bus.set_state(AgentState.IDLE)
+    orchestrator = get_orchestrator()
+    setup_orchestrator_subscriptions(orchestrator)
+    await orchestrator.start()
 
     logger.info(f"NEXORA daemon started on {settings.host}:{settings.port}")
     logger.info(f"WebSocket endpoint: ws://{settings.host}:{settings.port}/ws/agent")
 
     yield
 
-    # Shutdown
     logger.info("Shutting down NEXORA daemon...")
-    await _interrupt_bus.set_state(AgentState.SHUTTING_DOWN)
-    _interrupt_bus.trigger(InterruptSource.SHUTDOWN, "Server shutting down")
-    await asyncio.sleep(0.1)  # Allow broadcasts to send
-    _interrupt_bus.stop()
+    await orchestrator.interrupt_bus.set_state(AgentState.SHUTTING_DOWN)
+    await orchestrator.shutdown()
+    await asyncio.sleep(0.05)
     logger.info("NEXORA daemon stopped")
 
 
@@ -314,14 +357,13 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="NEXORA Desktop Automation Agent",
     description="Autonomous multimodal desktop automation with voice, vision, and local memory",
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
-# CORS - restricted to localhost only for security
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:8765", "http://localhost:8765"],
+    allow_origins=["http://127.0.0.1:8765", "http://localhost:8765", "http://127.0.0.1:1420", "http://localhost:1420"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -334,21 +376,26 @@ app.add_middleware(
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
-    bus = get_bus()
+    orch = get_orchestrator()
+    bus = orch.interrupt_bus
     return {
         "status": "healthy",
         "timestamp": time.time(),
-        "version": "0.1.0",
+        "version": "0.2.0",
         "state": bus.state.value,
         "connections": manager.get_connection_count(),
         "interrupts": bus.interrupt_count,
         "cuda_available": settings.cuda_available,
+        "active_command": orch._active_command,
+        "vault_available": orch.vault is not None,
+        "vector_store_available": orch.vector_store is not None,
     }
 
 
 @app.get("/config")
 async def get_config(token: str = Depends(verify_session_token)):
     """Get current configuration (sanitized)."""
+    orch = get_orchestrator()
     return {
         "host": settings.host,
         "port": settings.port,
@@ -357,6 +404,7 @@ async def get_config(token: str = Depends(verify_session_token)):
         "cuda_available": settings.cuda_available,
         "vram_budget_gb": settings.vram_budget_gb,
         "estimated_vram_usage_gb": settings.estimated_vram_usage_gb,
+        "voice_running": orch.voice.is_running,
     }
 
 
@@ -376,6 +424,333 @@ async def clear_interrupt_endpoint(token: str = Depends(verify_session_token)):
     return {"success": True, "message": "Interrupt cleared"}
 
 
+@app.post("/tasks/execute")
+async def execute_task_endpoint(
+    req: TaskExecuteRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Execute a natural-language task via NexoraOrchestrator."""
+    orch = get_orchestrator()
+    if req.async_mode:
+        if orch._active_task and not orch._active_task.done():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Task already active: {orch._active_command}",
+            )
+        asyncio.create_task(orch.execute_command(req.command, payload=req.payload, source="rest"))
+        return {"accepted": True, "command": req.command}
+
+    result = await orch.execute_command(req.command, payload=req.payload, source="rest")
+    return {"success": result.get("status") not in {"error", "blocked"}, "result": result}
+
+
+@app.get("/tasks/status")
+async def get_task_status_endpoint(token: str = Depends(verify_session_token)):
+    """Return full orchestrator status, pending confirmations, and recent history."""
+    return get_orchestrator().get_status()
+
+
+@app.post("/tasks/cancel")
+async def cancel_task_endpoint(token: str = Depends(verify_session_token)):
+    """Interrupt and cancel the currently running task."""
+    cancelled = await get_orchestrator().cancel_active_task("Cancelled via REST API")
+    return {"success": True, "cancelled": cancelled}
+
+
+@app.post("/confirm/{request_id}")
+async def confirm_action_endpoint(
+    request_id: str,
+    decision: ConfirmationDecisionRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Approve or deny a pending guardrail confirmation prompt."""
+    resolved = await get_orchestrator().resolve_confirmation(request_id, decision.approved)
+    if not resolved:
+        raise HTTPException(status_code=404, detail=f"Confirmation {request_id} not found or already resolved")
+    return {"success": True, "request_id": request_id, "approved": decision.approved}
+
+
+@app.post("/form/autofill")
+async def autofill_form_endpoint(
+    req: FormAutofillRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Trigger intelligent form autofill from vault + vector memory."""
+    orch = get_orchestrator()
+    result = await orch.execute_command(
+        "fill out this form",
+        payload={"mode": "autofill", "fields": req.fields, "auto_submit": req.auto_submit},
+        source="rest",
+    )
+    return {"success": result.get("status") != "error", "result": result}
+
+
+@app.post("/perceive")
+async def perceive_endpoint(
+    prompt: Optional[str] = Query(default=None),
+    token: str = Depends(verify_session_token),
+):
+    """Run an on-demand perception cycle and return fused SoM elements."""
+    return get_orchestrator().perceive_now(prompt=prompt)
+
+
+@app.get("/vault/fields")
+async def get_vault_fields_endpoint(
+    include_values: bool = Query(default=False),
+    token: str = Depends(verify_session_token),
+):
+    """List structured vault fields (values masked unless include_values=true)."""
+    orch = get_orchestrator()
+    if orch.vault is None:
+        raise HTTPException(status_code=503, detail="StructuredVault not available")
+    all_fields = orch.vault.get_all_fields()
+    if include_values:
+        return {"fields": all_fields, "stats": orch.vault.get_vault_stats()}
+    return {
+        "fields": {k: "***" for k in all_fields.keys()},
+        "stats": orch.vault.get_vault_stats(),
+    }
+
+
+@app.post("/vault/fields")
+async def set_vault_field_endpoint(
+    req: VaultFieldRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Store an encrypted field in StructuredVault."""
+    orch = get_orchestrator()
+    if orch.vault is None:
+        raise HTTPException(status_code=503, detail="StructuredVault not available")
+    ok = orch.vault.set_field(req.field_name, req.value, field_type=req.field_type, metadata=req.metadata)
+    return {"success": ok, "field_name": req.field_name}
+
+
+@app.delete("/vault/fields/{field_name}")
+async def delete_vault_field_endpoint(
+    field_name: str,
+    token: str = Depends(verify_session_token),
+):
+    """Delete a field from StructuredVault."""
+    orch = get_orchestrator()
+    if orch.vault is None:
+        raise HTTPException(status_code=503, detail="StructuredVault not available")
+    ok = orch.vault.delete_field(field_name)
+    return {"success": ok, "field_name": field_name}
+
+
+@app.post("/vault/memories")
+async def add_vector_memory_endpoint(
+    req: VectorMemoryRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Store episodic/biographical text in ChromaDB VectorStore."""
+    orch = get_orchestrator()
+    if orch.vector_store is None:
+        raise HTTPException(status_code=503, detail="VectorStore not available")
+    memory_id = orch.vector_store.add_memory(req.text, metadata=req.metadata)
+    return {"success": True, "memory_id": memory_id}
+
+
+@app.get("/vault/memories/search")
+async def search_vector_memory_endpoint(
+    q: str = Query(..., min_length=1),
+    n_results: int = Query(default=3, ge=1, le=20),
+    token: str = Depends(verify_session_token),
+):
+    """Semantic search over VectorStore."""
+    orch = get_orchestrator()
+    if orch.vector_store is None:
+        raise HTTPException(status_code=503, detail="VectorStore not available")
+    return {"results": orch.vector_store.search(q, n_results=n_results)}
+
+
+@app.post("/shadow/capture")
+async def capture_shadow_fill_endpoint(
+    req: ShadowCaptureRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Capture a manual Label -> Typed Value fill event and emit MEMORY_PROPOSAL."""
+    orch = get_orchestrator()
+    result = orch.record_manual_fill(req.label, req.value, source=req.source)
+    return {"captured": result is not None, "details": result}
+
+
+@app.post("/vault/proposals/{proposal_id}")
+async def resolve_memory_proposal_endpoint(
+    proposal_id: str,
+    decision: MemoryProposalDecisionRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Accept or reject a pending Shadow Learning MEMORY_PROPOSAL."""
+    ok = await get_orchestrator().resolve_memory_proposal(proposal_id, decision.accepted)
+    if not ok:
+        raise HTTPException(status_code=404, detail=f"Memory proposal {proposal_id} not found")
+    return {"success": True, "proposal_id": proposal_id, "accepted": decision.accepted}
+
+
+@app.get("/scheduler/tasks")
+async def list_scheduled_tasks_endpoint(token: str = Depends(verify_session_token)):
+    """List scheduled background tasks."""
+    orch = get_orchestrator()
+    return {
+        "tasks": [
+            {"task_id": tid, "command": orch._scheduled_commands.get(tid)}
+            for tid in orch.scheduler.get_registry().list_tasks()
+        ]
+    }
+
+
+@app.post("/scheduler/tasks")
+async def schedule_task_endpoint(
+    req: ScheduleTaskRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Schedule a recurring background command task."""
+    orch = get_orchestrator()
+    try:
+        orch.schedule_command_task(
+            task_id=req.task_id,
+            command=req.command,
+            trigger=req.trigger,
+            **req.trigger_kwargs,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True, "task_id": req.task_id, "trigger": req.trigger}
+
+
+@app.delete("/scheduler/tasks/{task_id}")
+async def unschedule_task_endpoint(
+    task_id: str,
+    token: str = Depends(verify_session_token),
+):
+    """Remove a scheduled background task."""
+    ok = get_orchestrator().unschedule_command_task(task_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail=f"Scheduled task {task_id} not found")
+    return {"success": True, "task_id": task_id}
+
+
+@app.post("/voice/transcript")
+async def process_voice_transcript_endpoint(
+    req: VoiceTranscriptRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Process a voice transcript through filler/backchannel filtering and orchestrator."""
+    cleaned = await get_orchestrator().voice.process_transcript(
+        req.text, duration_ms=req.duration_ms
+    )
+    return {"cleaned_text": cleaned, "dispatched": cleaned is not None}
+
+
+@app.post("/shadow/recording/start")
+async def start_shadow_recording_endpoint(
+    session_id: Optional[str] = Query(default=None),
+    token: str = Depends(verify_session_token),
+):
+    """Start low-overhead Shadow Learning event & crop recording."""
+    started_hooks = get_orchestrator().start_shadow_recording(session_id=session_id)
+    return {
+        "recording": get_orchestrator().event_recorder.is_running,
+        "hooks_active": started_hooks,
+        "session_id": get_orchestrator().event_recorder.session_id,
+    }
+
+
+@app.post("/shadow/recording/stop")
+async def stop_shadow_recording_endpoint(token: str = Depends(verify_session_token)):
+    """Stop Shadow Learning event recording and return captured trace."""
+    events = get_orchestrator().stop_shadow_recording()
+    return {"recording": False, "events_count": len(events), "events": events}
+
+
+@app.post("/shadow/events")
+async def record_shadow_event_endpoint(
+    req: DemoEventRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Record a demonstration action event and run repetitive pattern mining."""
+    pos = (int(req.cursor_pos[0]), int(req.cursor_pos[1])) if len(req.cursor_pos) >= 2 else (0, 0)
+    res = get_orchestrator().record_demonstration_event(
+        action_type=req.action_type,
+        process_name=req.process_name,
+        element_role=req.element_role,
+        element_label=req.element_label,
+        window_title=req.window_title,
+        cursor_pos=pos,
+        value=req.value,
+        capture_crop=req.capture_crop,
+    )
+    return res
+
+
+@app.get("/shadow/skills")
+async def list_learned_skills_endpoint(token: str = Depends(verify_session_token)):
+    """List accepted/compiled demonstration skills and pending proposals."""
+    orch = get_orchestrator()
+    return {
+        "skills": [s.model_dump() for s in orch.pattern_miner.get_accepted_skills()],
+        "pending_proposals": [
+            {
+                "proposal_id": p.proposal_id,
+                "skill_id": p.skill.skill_id,
+                "skill_name": p.skill.name,
+                "occurrences": p.occurrences,
+                "sequence_length": p.sequence_length,
+            }
+            for p in orch.pattern_miner.get_pending_proposals()
+        ],
+    }
+
+
+@app.post("/shadow/skills/compile")
+async def compile_shadow_skill_endpoint(
+    req: CompileSkillRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Compile the current recorded demonstration trace into a SkillTemplate."""
+    try:
+        skill = get_orchestrator().compile_trace_to_skill(
+            skill_name=req.skill_name, use_llm=req.use_llm, save=req.save
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True, "skill": skill.model_dump()}
+
+
+@app.post("/shadow/skills/{skill_id}/replay")
+async def replay_shadow_skill_endpoint(
+    skill_id: str,
+    req: ReplaySkillRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Replay a parameterized SkillTemplate with user-supplied arguments."""
+    result = await get_orchestrator().replay_skill(skill_id, params=req.params)
+    if result.get("status") == "error":
+        raise HTTPException(status_code=404, detail=result.get("error"))
+    return result
+
+
+@app.post("/shadow/skill_proposals/{proposal_id}")
+async def resolve_skill_proposal_endpoint(
+    proposal_id: str,
+    decision: SkillProposalDecisionRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Accept or reject a pending Shadow Learning SKILL_PROPOSAL."""
+    orch = get_orchestrator()
+    if decision.accepted:
+        skill = await orch.resolve_skill_proposal(proposal_id, True)
+        if skill is None:
+            raise HTTPException(status_code=404, detail=f"Skill proposal {proposal_id} not found")
+        return {"success": True, "accepted": True, "skill": skill.model_dump()}
+    # Verify rejection against pending proposals
+    if proposal_id not in orch.pattern_miner._proposals:
+        raise HTTPException(status_code=404, detail=f"Skill proposal {proposal_id} not found")
+    await orch.resolve_skill_proposal(proposal_id, False)
+    return {"success": True, "accepted": False}
+
+
 # ============================================================
 # WebSocket Endpoint
 # ============================================================
@@ -386,33 +761,51 @@ async def websocket_agent(websocket: WebSocket):
 
     Protocol:
     - Client connects with ?token=<session_token> or sends {"type": "auth", "token": "..."} first
-    - Server broadcasts state changes and interrupts
-    - Client sends commands, receives responses
+    - Server broadcasts state changes, X-Ray targets, confirmation prompts, memory proposals, and interrupts
+    - Client sends commands, confirm_response, memory_proposal_response, voice_transcript, perceive, cancel_task
     - Ping/pong for keepalive
     """
-    # Verify authentication
     if not await verify_ws_token(websocket):
         await websocket.close(code=4001, reason="Authentication failed")
         return
 
-    # Generate client ID
     client_id = secrets.token_hex(8)
     await manager.connect(websocket, client_id)
 
-    # Send welcome message
-    bus = get_bus()
+    orchestrator = get_orchestrator()
+    bus = orchestrator.interrupt_bus
     welcome = {
         "type": "welcome",
         "client_id": client_id,
         "server_time": time.time(),
         "state": bus.state.value,
-        "protocol_version": "1.0",
+        "protocol_version": "1.1",
     }
     await websocket.send_json(welcome)
 
+    background_tasks: set[asyncio.Task] = set()
+
+    async def _run_ws_command(cmd: CommandMessage) -> None:
+        try:
+            result = await orchestrator.execute_command(
+                cmd.command, payload=cmd.payload, source="ws"
+            )
+            response = ResponseMessage(
+                request_id=cmd.request_id,
+                success=result.get("status") not in {"error", "blocked", "busy"},
+                data=result,
+                error=result.get("error"),
+            )
+        except Exception as exc:
+            response = ResponseMessage(
+                request_id=cmd.request_id,
+                success=False,
+                error=str(exc),
+            )
+        await manager.send_personal_message(client_id, response.model_dump())
+
     try:
         while True:
-            # Receive message
             try:
                 data = await websocket.receive_json()
             except WebSocketDisconnect:
@@ -421,31 +814,85 @@ async def websocket_agent(websocket: WebSocket):
                 logger.error(f"WebSocket receive error: {e}")
                 break
 
-            # Handle message
             msg_type = data.get("type")
 
             if msg_type == "ping":
-                # Respond with pong
                 pong = PongMessage(server_time=time.time())
                 await websocket.send_json(pong.model_dump())
 
             elif msg_type == "command":
-                # Process command (placeholder for Phase 2+)
                 cmd = CommandMessage(**data)
-                response = ResponseMessage(
-                    request_id=cmd.request_id,
-                    success=True,
-                    data={"echo": cmd.command, "payload": cmd.payload},
+                task = asyncio.create_task(_run_ws_command(cmd))
+                background_tasks.add(task)
+                task.add_done_callback(background_tasks.discard)
+
+            elif msg_type == "confirm_response":
+                request_id = data.get("request_id", "")
+                approved = bool(data.get("approved", False))
+                ok = await orchestrator.resolve_confirmation(request_id, approved)
+                await websocket.send_json({
+                    "type": "confirm_ack",
+                    "request_id": request_id,
+                    "resolved": ok,
+                    "approved": approved,
+                })
+
+            elif msg_type == "memory_proposal_response":
+                proposal_id = data.get("proposal_id", "")
+                accepted = bool(data.get("accepted", False))
+                ok = await orchestrator.resolve_memory_proposal(proposal_id, accepted)
+                await websocket.send_json({
+                    "type": "memory_proposal_ack",
+                    "proposal_id": proposal_id,
+                    "resolved": ok,
+                    "accepted": accepted,
+                })
+
+            elif msg_type == "skill_proposal_response":
+                proposal_id = data.get("proposal_id", "")
+                accepted = bool(data.get("accepted", False))
+                skill = await orchestrator.resolve_skill_proposal(proposal_id, accepted)
+                await websocket.send_json({
+                    "type": "skill_proposal_ack",
+                    "proposal_id": proposal_id,
+                    "accepted": accepted,
+                    "skill_id": skill.skill_id if skill else None,
+                })
+
+            elif msg_type == "replay_skill":
+                skill_id = data.get("skill_id", "")
+                params = data.get("params") or {}
+                task = asyncio.create_task(orchestrator.replay_skill(skill_id, params=params))
+                background_tasks.add(task)
+                task.add_done_callback(background_tasks.discard)
+
+            elif msg_type == "voice_transcript":
+                cleaned = await orchestrator.voice.process_transcript(
+                    data.get("text", ""),
+                    duration_ms=float(data.get("duration_ms", 1000.0)),
                 )
-                await websocket.send_json(response.model_dump())
+                await websocket.send_json({
+                    "type": "voice_transcript_ack",
+                    "cleaned_text": cleaned,
+                    "dispatched": cleaned is not None,
+                })
+
+            elif msg_type == "perceive":
+                perc = await asyncio.to_thread(orchestrator.perceive_now, data.get("prompt"))
+                await websocket.send_json({"type": "perceive_result", **perc})
+
+            elif msg_type == "cancel_task":
+                cancelled = await orchestrator.cancel_active_task("WebSocket cancel_task")
+                await websocket.send_json({"type": "cancel_ack", "cancelled": cancelled})
 
             elif msg_type == "state_request":
-                # Request current state
-                state_msg = AgentStateMessage(state=bus.state.value)
+                state_msg = AgentStateMessage(
+                    state=bus.state.value,
+                    metadata={"active_command": orchestrator._active_command},
+                )
                 await websocket.send_json(state_msg.model_dump())
 
             elif msg_type == "interrupt_clear":
-                # Clear interrupt
                 bus.clear()
                 await websocket.send_json({"type": "interrupt_cleared", "timestamp": time.time()})
 
@@ -457,6 +904,9 @@ async def websocket_agent(websocket: WebSocket):
     except Exception as e:
         logger.error(f"WebSocket error for {client_id}: {e}")
     finally:
+        for task in list(background_tasks):
+            if not task.done():
+                task.cancel()
         manager.disconnect(client_id)
 
 
@@ -467,7 +917,6 @@ def main():
     """Run the FastAPI server with Uvicorn."""
     import uvicorn
 
-    # Configure uvicorn logging
     log_config = uvicorn.config.LOGGING_CONFIG
     log_config["formatters"]["access"]["fmt"] = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     log_config["formatters"]["default"]["fmt"] = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -478,8 +927,8 @@ def main():
         port=settings.port,
         log_config=log_config,
         log_level=settings.log_level.lower(),
-        reload=False,  # Disable reload for production
-        workers=1,     # Single worker for WebSocket state consistency
+        reload=False,
+        workers=1,
     )
 
 

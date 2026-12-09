@@ -15,6 +15,8 @@ Features:
 - Action whitelisting/blacklisting
 """
 
+import re
+import time
 from enum import Enum
 from typing import Optional, Dict, Any, List
 from dataclasses import dataclass
@@ -71,7 +73,7 @@ class Guardrails:
         'submit': RiskLevel.CONFIRM,
         'delete': RiskLevel.CONFIRM,
         'remove': RiskLevel.CONFIRM,
-        'cancel': RiskLevel.SAFE,  # Cancel is safe
+        'cancel': RiskLevel.SAFE,
         'confirm': RiskLevel.CONFIRM,
         'pay': RiskLevel.CONFIRM,
         'purchase': RiskLevel.CONFIRM,
@@ -84,7 +86,6 @@ class Guardrails:
         'agree': RiskLevel.CONFIRM,
         'accept': RiskLevel.CONFIRM,
         'ok': RiskLevel.SAFE,
-        'cancel': RiskLevel.SAFE,
         'close': RiskLevel.SAFE,
         'back': RiskLevel.SAFE,
         'next': RiskLevel.SAFE,
@@ -147,9 +148,10 @@ class Guardrails:
                 blocked_reason="Dangerous action blocked by safety policy"
             )
         
-        # Check for blocked keywords in target or value
+        # Check for blocked keywords in target or value (word-boundary safe so e.g. 'information' != 'format')
         for blocked_kw in self.BLOCKED_ACTIONS:
-            if blocked_kw in target_lower or blocked_kw in value_lower:
+            pattern = rf'(?<!\w){re.escape(blocked_kw)}(?!\w)'
+            if re.search(pattern, target_lower) or re.search(pattern, value_lower):
                 return RiskAssessment(
                     level=RiskLevel.BLOCKED,
                     reason=f"Blocked keyword '{blocked_kw}' detected",
@@ -166,9 +168,9 @@ class Guardrails:
                 requires_confirmation=True
             )
         
-        # Check target label for risk keywords
+        # Check target label for risk keywords (word-boundary safe so e.g. 'design' != 'sign')
         for keyword, risk_level in self.RISK_KEYWORDS.items():
-            if keyword in target_lower:
+            if re.search(rf'\b{re.escape(keyword)}\b', target_lower):
                 if risk_level == RiskLevel.CONFIRM:
                     return RiskAssessment(
                         level=RiskLevel.CONFIRM,
@@ -274,7 +276,7 @@ class Guardrails:
             'risk_level': assessment.level.value,
             'reason': assessment.reason,
             'confidence': assessment.confidence,
-            'timestamp': __import__('time').time(),
+            'timestamp': time.time(),
         })
     
     def get_action_history(self) -> List[Dict[str, Any]]:

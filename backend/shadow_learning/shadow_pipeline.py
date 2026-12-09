@@ -14,6 +14,8 @@ Features:
 import time
 import json
 import logging
+import secrets
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
 
@@ -49,6 +51,8 @@ class MEMORY_PROPOSAL:
     confidence: float
     source_field: str  # The form label that triggered this
     timestamp: float
+    proposal_id: str = field(default_factory=lambda: f"prop_{secrets.token_hex(6)}")
+    status: str = "pending"  # "pending" | "accepted" | "rejected"
 
 
 # ============================================================
@@ -63,25 +67,39 @@ class ShadowLearningPipeline:
     emits MEMORY_PROPOSAL events, and stores patterns in the vault.
     """
 
-    def __init__(self, vault: Optional[StructuredVault] = None, mapper: Optional[FormMapper] = None):
+    def __init__(
+        self,
+        vault: Optional[StructuredVault] = None,
+        mapper: Optional[FormMapper] = None,
+        auto_save: bool = True,
+        storage_path: Optional[str] = None,
+    ):
         """
         Initialize the shadow learning pipeline.
 
         Args:
             vault: StructuredVault instance for pattern storage
             mapper: FormMapper instance for label-key matching
+            auto_save: Whether to auto-save new observations to vault immediately (False defers until accepted)
+            storage_path: Optional JSON file path for persisting patterns across restarts
         """
         self.vault = vault or StructuredVault()
-        self.mapper = mapper or FormMapper()
+        self.mapper = mapper or FormMapper(vault=self.vault)
+        self.auto_save = auto_save
+        self.storage_path = Path(storage_path) if storage_path else None
         
         # Pattern storage
         self._patterns: Dict[str, BehaviorPattern] = {}
+        self._pending_proposals: Dict[str, MEMORY_PROPOSAL] = {}
         self._proposal_callback: Optional[Callable[[MEMORY_PROPOSAL], None]] = None
         
         # Statistics
         self._total_proposals = 0
         self._accepted_proposals = 0
         self._rejected_proposals = 0
+
+        if self.storage_path and self.storage_path.exists():
+            self.load_patterns()
 
     def set_proposal_callback(self, callback: Callable[[MEMORY_PROPOSAL], None]) -> None:
         """
@@ -99,16 +117,43 @@ class ShadowLearningPipeline:
         Args:
             proposal: The proposal to emit
         """
+        self._pending_proposals[proposal.proposal_id] = proposal
         if self._proposal_callback:
             self._proposal_callback(proposal)
         
         self._total_proposals += 1
-        if proposal.confidence > 0.5:
+        if proposal.status == "accepted" or (self.auto_save and proposal.confidence > 0.5):
             self._accepted_proposals += 1
-        else:
+        elif proposal.status == "rejected" or (self.auto_save and proposal.confidence <= 0.5):
             self._rejected_proposals += 1
         
         logger.debug(f"MEMORY_PROPOSAL emitted: {proposal.key} = {proposal.value} (conf: {proposal.confidence:.2f})")
+
+    def accept_proposal(self, proposal_id: str) -> bool:
+        """Accept a pending memory proposal and persist it to the vault."""
+        proposal = self._pending_proposals.get(proposal_id)
+        if not proposal:
+            return False
+        self.vault.set_field(proposal.key, proposal.value)
+        if proposal.status == "pending":
+            proposal.status = "accepted"
+            self._accepted_proposals += 1
+        self._pending_proposals.pop(proposal_id, None)
+        return True
+
+    def reject_proposal(self, proposal_id: str) -> bool:
+        """Reject and discard a pending memory proposal."""
+        proposal = self._pending_proposals.pop(proposal_id, None)
+        if not proposal:
+            return False
+        if proposal.status == "pending":
+            proposal.status = "rejected"
+            self._rejected_proposals += 1
+        return True
+
+    def get_pending_proposals(self) -> List[MEMORY_PROPOSAL]:
+        """Return all pending memory proposals awaiting user approval."""
+        return [p for p in self._pending_proposals.values() if p.status == "pending"]
 
     def capture_label_value(self, label: str, value: str, source: str = "manual_fill") -> Optional[BehaviorPattern]:
         """
@@ -169,14 +214,56 @@ class ShadowLearningPipeline:
                 self._emit_proposal(key, value, confidence, label)
         else:
             # No existing vault value - this is a new field observation
-            # Store to vault
-            self.vault.set_field(key, value)
+            if self.auto_save:
+                self.vault.set_field(key, value)
             self._emit_proposal(key, value, confidence, label)
         
-        # Store in memory
+        # Store in memory (and persist if storage_path configured)
         self._patterns[pattern_id] = pattern
+        if self.storage_path:
+            self.save_patterns()
         
         return pattern
+
+    def save_patterns(self, path: Optional[str] = None) -> bool:
+        """Persist captured patterns to disk as JSON."""
+        target = Path(path) if path else self.storage_path
+        if target is None:
+            return False
+        target.parent.mkdir(parents=True, exist_ok=True)
+        payload = [
+            {
+                "pattern_id": p.pattern_id,
+                "key": p.key,
+                "value": p.value,
+                "source": p.source,
+                "timestamp": p.timestamp,
+                "confidence": p.confidence,
+                "times_seen": p.times_seen,
+                "last_seen": p.last_seen,
+                "context": p.context,
+            }
+            for p in self._patterns.values()
+        ]
+        target.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return True
+
+    def load_patterns(self, path: Optional[str] = None) -> int:
+        """Reload persisted patterns from JSON."""
+        target = Path(path) if path else self.storage_path
+        if target is None or not target.exists():
+            return 0
+        try:
+            items = json.loads(target.read_text(encoding="utf-8"))
+            count = 0
+            for item in items:
+                p = BehaviorPattern(**item)
+                self._patterns[p.pattern_id] = p
+                count += 1
+            return count
+        except Exception as e:
+            logger.warning(f"Failed to load shadow patterns from {target}: {e}")
+            return 0
     
     def _emit_proposal(self, key: str, value: str, confidence: float, source_field: str) -> None:
         """Emit a MEMORY_PROPOSAL event."""

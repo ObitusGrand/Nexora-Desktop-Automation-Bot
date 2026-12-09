@@ -202,56 +202,67 @@ class TTSEngine:
                     continue
         
         elif self._engine is not None:
-            # pyttsx3 synthesis (blocking, but we chunk by sentence)
+            # pyttsx3 synthesis (blocking, chunked by sentence, COM-safe on Windows threads)
             sentences = self._split_into_sentences(text)
-            
-            for i, sentence in enumerate(sentences):
-                if self._stopped:
-                    break
-                
-                try:
-                    start_time = time.time()
-                    
-                    # pyttsx3 saves to file, then we read it back
-                    # For streaming, we'll use a temp file approach
-                    import tempfile
-                    import os
-                    
-                    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
-                        temp_path = f.name
-                    
-                    self._engine.save_to_file(sentence, temp_path)
-                    self._engine.runAndWait()
-                    
-                    # Read the wav file
+            pythoncom = None
+            co_initialized = False
+            try:
+                import pythoncom as _pythoncom
+                pythoncom = _pythoncom
+                pythoncom.CoInitialize()
+                co_initialized = True
+            except Exception:
+                pass
+
+            try:
+                for i, sentence in enumerate(sentences):
+                    if self._stopped:
+                        break
+
                     try:
-                        import wave
-                        with wave.open(temp_path, 'rb') as wf:
-                            frames = wf.readframes(wf.getnframes())
-                            audio_data = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
-                            actual_sr = wf.getframerate()
-                        
-                        duration_ms = (time.time() - start_time) * 1000
-                        is_final = (i == len(sentences) - 1)
-                        
-                        yield TTSChunk(
-                            audio=audio_data,
-                            text=sentence,
-                            duration_ms=duration_ms,
-                            sample_rate=actual_sr,
-                            is_final=is_final,
-                        )
-                    except Exception as e:
-                        print(f"Failed to read audio file: {e}")
-                    finally:
+                        start_time = time.time()
+                        import tempfile
+                        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
+                            temp_path = f.name
+
+                        with self._lock:
+                            self._engine.save_to_file(sentence, temp_path)
+                            self._engine.runAndWait()
+
                         try:
-                            os.remove(temp_path)
-                        except:
-                            pass
-                            
-                except Exception as e:
-                    print(f"TTS synthesis error for sentence '{sentence[:50]}': {e}")
-                    continue
+                            import wave
+                            with wave.open(temp_path, 'rb') as wf:
+                                frames = wf.readframes(wf.getnframes())
+                                audio_data = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+                                actual_sr = wf.getframerate()
+
+                            duration_ms = (time.time() - start_time) * 1000
+                            is_final = (i == len(sentences) - 1)
+
+                            yield TTSChunk(
+                                audio=audio_data,
+                                text=sentence,
+                                duration_ms=duration_ms,
+                                sample_rate=actual_sr,
+                                is_final=is_final,
+                            )
+                        except Exception as e:
+                            print(f"Failed to read audio file: {e}")
+                        finally:
+                            try:
+                                os.remove(temp_path)
+                            except Exception:
+                                pass
+
+                    except Exception as e:
+                        print(f"TTS synthesis error for sentence '{sentence[:50]}': {e}")
+                        continue
+            finally:
+                if co_initialized and pythoncom is not None:
+                    try:
+                        pythoncom.CoUninitialize()
+                    except Exception:
+                        pass
         else:
             # No TTS engine available
             yield TTSChunk(

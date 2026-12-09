@@ -9,12 +9,23 @@ It detects icons and text that might not be present in the accessibility tree.
 """
 
 import logging
+import os
 import time
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
-import cv2
+# Guard against PaddlePaddle 3.x CPU oneDNN crashes before paddle imports
+os.environ.setdefault("FLAGS_use_mkldnn", "0")
+os.environ.setdefault("PADDLE_DISABLE_ONEDNN", "1")
+
 import numpy as np
+
+try:
+    import cv2
+    CV2_AVAILABLE = True
+except ImportError:
+    cv2 = None
+    CV2_AVAILABLE = False
 
 # Lazy imports for heavy ML libraries
 _YOLO = None
@@ -41,6 +52,7 @@ class OmniParserEngine:
 
         self.icon_model = None
         self.ocr_engine = None
+        self._ocr_backend = None  # 'paddle' | 'easyocr' | 'pytesseract'
         self._initialized = False
 
     def _lazy_init(self):
@@ -66,36 +78,59 @@ class OmniParserEngine:
         else:
             logger.warning(f"Icon model not found at {self.icon_model_path}. Icon detection will be skipped.")
 
-        # Initialize PaddleOCR
+        # Initialize OCR engine: PaddleOCR -> EasyOCR fallback -> pytesseract fallback
         try:
             if _PaddleOCR is None:
                 from paddleocr import PaddleOCR
                 _PaddleOCR = PaddleOCR
 
-            # PaddleOCR 3.x uses different API; gracefully handle version differences
             try:
-                # Try PaddleOCR 3.x API (no use_gpu, use_angle_cls, show_log params)
-                self.ocr_engine = _PaddleOCR(
-                    lang=self.ocr_lang,
-                )
+                self.ocr_engine = _PaddleOCR(lang=self.ocr_lang)
+                self._ocr_backend = "paddle"
                 logger.info(f"Initialized PaddleOCR (lang={self.ocr_lang})")
             except Exception as e1:
-                # Fallback to PaddleOCR 2.x API for older versions
                 try:
                     self.ocr_engine = _PaddleOCR(
                         use_angle_cls=True,
                         lang=self.ocr_lang,
                         use_gpu=self.use_gpu,
-                        show_log=False
+                        enable_mkldnn=False if not self.use_gpu else True,
+                        show_log=False,
                     )
+                    self._ocr_backend = "paddle"
                     logger.info(f"Initialized PaddleOCR 2.x (lang={self.ocr_lang}, gpu={self.use_gpu})")
                 except Exception as e2:
                     raise Exception(f"PaddleOCR 3.x init failed: {e1}; PaddleOCR 2.x init failed: {e2}")
         except Exception as e:
-            logger.error(f"Failed to initialize PaddleOCR: {e}")
-            self.ocr_engine = None
+            logger.warning(f"PaddleOCR unavailable ({e}); trying fallback OCR engines")
+            self._init_fallback_ocr()
 
         self._initialized = True
+
+    def _init_fallback_ocr(self) -> None:
+        """Initialize fallback CPU OCR (EasyOCR or pytesseract) when PaddleOCR is unavailable."""
+        try:
+            import easyocr
+            self.ocr_engine = easyocr.Reader([self.ocr_lang], gpu=self.use_gpu)
+            self._ocr_backend = "easyocr"
+            logger.info(f"Initialized EasyOCR fallback (lang={self.ocr_lang})")
+            return
+        except Exception:
+            pass
+
+        try:
+            import pytesseract
+            pytesseract.get_tesseract_version()
+            self.ocr_engine = pytesseract
+            self._ocr_backend = "pytesseract"
+            logger.info("Initialized pytesseract fallback OCR")
+            return
+        except Exception:
+            pass
+
+        self.ocr_engine = None
+        self._ocr_backend = None
+        logger.warning("No OCR backend available (PaddleOCR/EasyOCR/Tesseract missing)")
 
     def parse(self, image: np.ndarray) -> List[Dict[str, Any]]:
         """
@@ -136,29 +171,71 @@ class OmniParserEngine:
         # 2. Text Detection (OCR)
         if self.ocr_engine:
             try:
-                # PaddleOCR 3.x uses predict() with no cls argument;
-                # PaddleOCR 2.x uses ocr() with cls=True.
-                results = None
-                if hasattr(self.ocr_engine, 'predict'):
-                    # PaddleOCR 3.x API
-                    results = self.ocr_engine.predict(image)
+                if self._ocr_backend == "easyocr":
+                    for poly, text, conf in self.ocr_engine.readtext(image):
+                        if not text:
+                            continue
+                        xs = [p[0] for p in poly]
+                        ys = [p[1] for p in poly]
+                        detections.append({
+                            "type": "text",
+                            "label": str(text),
+                            "bbox": [int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))],
+                            "conf": float(conf),
+                            "source": "vision_ocr",
+                        })
+                elif self._ocr_backend == "pytesseract":
+                    data = self.ocr_engine.image_to_data(image, output_type=self.ocr_engine.Output.DICT)
+                    for idx, text in enumerate(data.get("text", [])):
+                        text_clean = (text or "").strip()
+                        if not text_clean:
+                            continue
+                        conf_raw = float(data["conf"][idx]) if data["conf"][idx] != "-1" else 0.0
+                        x, y = int(data["left"][idx]), int(data["top"][idx])
+                        w, h = int(data["width"][idx]), int(data["height"][idx])
+                        detections.append({
+                            "type": "text",
+                            "label": text_clean,
+                            "bbox": [x, y, x + w, y + h],
+                            "conf": max(0.0, min(1.0, conf_raw / 100.0)),
+                            "source": "vision_ocr",
+                        })
                 else:
-                    # PaddleOCR 2.x API
-                    results = self.ocr_engine.ocr(image, cls=True)
+                    # PaddleOCR 3.x uses predict() with no cls argument;
+                    # PaddleOCR 2.x uses ocr() with cls=True.
+                    results = None
+                    if hasattr(self.ocr_engine, 'predict'):
+                        results = self.ocr_engine.predict(image)
+                    else:
+                        results = self.ocr_engine.ocr(image, cls=True)
 
-                # Handle PaddleOCR 3.x result format (list of dicts or list of lists)
-                if results:
-                    # PaddleOCR 3.x: results is a list of dicts with 'rec_texts', 'rec_scores', 'dt_polys'
-                    if isinstance(results, list) and len(results) > 0 and isinstance(results[0], dict):
-                        for res in results:
-                            texts = res.get('rec_texts', [])
-                            scores = res.get('rec_scores', [])
-                            polys = res.get('dt_polys', [])
-                            for text, conf, poly in zip(texts, scores, polys):
-                                if not text:
+                    if results:
+                        if isinstance(results, list) and len(results) > 0 and isinstance(results[0], dict):
+                            for res in results:
+                                texts = res.get('rec_texts', [])
+                                scores = res.get('rec_scores', [])
+                                polys = res.get('dt_polys', [])
+                                for text, conf, poly in zip(texts, scores, polys):
+                                    if not text:
+                                        continue
+                                    xs = [p[0] for p in poly]
+                                    ys = [p[1] for p in poly]
+                                    x1, y1, x2, y2 = min(xs), min(ys), max(xs), max(ys)
+                                    detections.append({
+                                        "type": "text",
+                                        "label": text,
+                                        "bbox": [int(x1), int(y1), int(x2), int(y2)],
+                                        "conf": float(conf),
+                                        "source": "vision_ocr"
+                                    })
+                        elif isinstance(results, list) and len(results) > 0 and isinstance(results[0], list):
+                            for line in results[0]:
+                                if not line:
                                     continue
-                                xs = [p[0] for p in poly]
-                                ys = [p[1] for p in poly]
+                                points = line[0]
+                                text, conf = line[1]
+                                xs = [p[0] for p in points]
+                                ys = [p[1] for p in points]
                                 x1, y1, x2, y2 = min(xs), min(ys), max(xs), max(ys)
                                 detections.append({
                                     "type": "text",
@@ -167,25 +244,10 @@ class OmniParserEngine:
                                     "conf": float(conf),
                                     "source": "vision_ocr"
                                 })
-                    # PaddleOCR 2.x: results is [[[points, (text, conf)], ...]]
-                    elif isinstance(results, list) and len(results) > 0 and isinstance(results[0], list):
-                        for line in results[0]:
-                            if not line:
-                                continue
-                            points = line[0]
-                            text, conf = line[1]
-                            xs = [p[0] for p in points]
-                            ys = [p[1] for p in points]
-                            x1, y1, x2, y2 = min(xs), min(ys), max(xs), max(ys)
-                            detections.append({
-                                "type": "text",
-                                "label": text,
-                                "bbox": [int(x1), int(y1), int(x2), int(y2)],
-                                "conf": float(conf),
-                                "source": "vision_ocr"
-                            })
             except Exception as e:
-                logger.error(f"OCR error: {e}")
+                logger.error(f"OCR error ({self._ocr_backend}): {e}")
+                if self._ocr_backend == "paddle":
+                    self._init_fallback_ocr()
 
         latency_ms = (time.perf_counter() - start_time) * 1000
         logger.debug(f"OmniParser parse: {len(detections)} elements in {latency_ms:.2f}ms")
@@ -197,6 +259,10 @@ def get_som_labeled_image(image: np.ndarray, detections: List[Dict[str, Any]]) -
     Apply Set-of-Mark (SoM) annotations to the image.
     Draws numbered boxes and labels for visualization.
     """
+    if not CV2_AVAILABLE:
+        from backend.perception.som_annotator import SoMAnnotator
+        return SoMAnnotator().annotate(image, detections)
+
     annotated = image.copy()
 
     for i, det in enumerate(detections, 1):

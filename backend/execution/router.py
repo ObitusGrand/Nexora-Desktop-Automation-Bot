@@ -74,9 +74,9 @@ class ExecutionRouter:
         'dialog', 'popup', 'modal', 'hover', 'drag', 'select',
     }
     
-    # URL pattern
+    # URL pattern (matches explicit protocols, www., or domain names with web TLDs — avoids matching filenames like resume.pdf)
     URL_PATTERN = re.compile(
-        r'https?://[^\s]+|www\.[^\s]+|[a-zA-Z0-9-]+\.[a-zA-Z]{2,}'
+        r'https?://[^\s]+|www\.[^\s]+|\b[a-zA-Z0-9-]+\.(?:com|org|net|io|edu|gov|dev|ai|co|in|uk|app|xyz)\b(?:/[^\s]*)?'
     )
     
     # App name patterns

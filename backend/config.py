@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Literal, Optional
 
-from pydantic import Field, computed_field
+from pydantic import AliasChoices, Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,20 +28,31 @@ class Settings(BaseSettings):
     # ============================================================
     session_token: str = Field(
         default="changeme_generate_secure_random_string",
+        validation_alias=AliasChoices("NEXORA_SESSION_TOKEN", "SESSION_TOKEN"),
         description="Bearer token for WebSocket authentication",
     )
 
     # ============================================================
     # Hardware / Performance
     # ============================================================
-    force_cpu: bool = Field(default=False, description="Force CPU-only mode")
-    vram_budget_gb: float = Field(default=12.0, description="Total VRAM budget in GB")
+    force_cpu: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("NEXORA_FORCE_CPU", "FORCE_CPU"),
+        description="Force CPU-only mode",
+    )
+    vram_budget_gb: float = Field(
+        default=12.0,
+        validation_alias=AliasChoices("NEXORA_VRAM_BUDGET_GB", "VRAM_BUDGET_GB"),
+        description="Total VRAM budget in GB",
+    )
 
     # ============================================================
     # VLM Provider
     # ============================================================
     vlm_provider: Literal["gemini", "claude", "ollama"] = Field(
-        default="gemini", description="VLM provider for reasoning"
+        default="gemini",
+        validation_alias=AliasChoices("NEXORA_VLM_PROVIDER", "VLM_PROVIDER"),
+        description="VLM provider for reasoning",
     )
     gemini_api_key: Optional[str] = Field(default=None, description="Google Gemini API key")
     claude_api_key: Optional[str] = Field(default=None, description="Anthropic Claude API key")
@@ -77,7 +88,11 @@ class Settings(BaseSettings):
     # ============================================================
     # Paths
     # ============================================================
-    data_dir: str = Field(default="./data", description="Base directory for data")
+    data_dir: str = Field(
+        default="./data",
+        validation_alias=AliasChoices("NEXORA_DATA_DIR", "DATA_DIR"),
+        description="Base directory for data",
+    )
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(default="INFO")
 
     # ============================================================
@@ -195,7 +210,7 @@ def print_startup_banner() -> None:
     banner = f"""
 ╔══════════════════════════════════════════════════════════════════════════════╗
 ║                            NEXORA Desktop Automation Agent                   ║
-║                              Phase 1 - Core Infrastructure                   ║
+║                       Phase 7 - Full Automation Orchestration                ║
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║  Host:                    {settings.host}:{settings.port:<5}                                    ║
 ║  VLM Provider:            {settings.vlm_provider:<10}                                             ║
@@ -207,14 +222,17 @@ def print_startup_banner() -> None:
 ║  Log Level:               {settings.log_level:<8}                                              ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 """
-    print(banner)
+    try:
+        print(banner)
+    except UnicodeEncodeError:
+        print(banner.encode("ascii", errors="replace").decode("ascii"))
 
     # Print any validation issues
     issues = validate_environment()
     if issues:
-        print("\n⚠️  STARTUP VALIDATION ISSUES:")
+        print("\n[!] STARTUP VALIDATION ISSUES:")
         for issue in issues:
-            print(f"  • {issue}")
+            print(f"  - {issue}")
         print()
 
 

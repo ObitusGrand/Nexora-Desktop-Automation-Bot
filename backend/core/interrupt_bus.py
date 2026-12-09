@@ -12,9 +12,14 @@ import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
-from pynput import keyboard
+try:
+    from pynput import keyboard
+    PYNPUT_AVAILABLE = True
+except ImportError:
+    keyboard = None
+    PYNPUT_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +77,14 @@ class InterruptBus:
         self._halt_event = asyncio.Event()
         self._state = AgentState.IDLE
         self._state_lock = asyncio.Lock()
-        self._loop = loop or asyncio.get_event_loop()
-        self._listener: Optional[keyboard.GlobalHotKeys] = None
+        if loop is not None:
+            self._loop = loop
+        else:
+            try:
+                self._loop = asyncio.get_running_loop()
+            except RuntimeError:
+                self._loop = None
+        self._listener: Optional[Any] = None
         self._listener_thread: Optional[threading.Thread] = None
         self._subscribers: list[Callable[[InterruptEvent], None]] = []
         self._last_interrupt: Optional[InterruptEvent] = None
@@ -82,6 +93,15 @@ class InterruptBus:
 
         # Panic hotkey combination
         self.PANIC_HOTKEY = "<ctrl>+<shift>+<space>"
+
+    def _ensure_loop(self) -> Optional[asyncio.AbstractEventLoop]:
+        """Capture the running event loop if not yet set."""
+        if self._loop is None:
+            try:
+                self._loop = asyncio.get_running_loop()
+            except RuntimeError:
+                pass
+        return self._loop
 
     @property
     def halt_event(self) -> asyncio.Event:
@@ -99,6 +119,11 @@ class InterruptBus:
         return self._halt_event.is_set()
 
     @property
+    def is_interrupted(self) -> bool:
+        """Alias for is_halted for state machine compatibility."""
+        return self._halt_event.is_set()
+
+    @property
     def last_interrupt(self) -> Optional[InterruptEvent]:
         """Get the last interrupt event."""
         return self._last_interrupt
@@ -110,6 +135,11 @@ class InterruptBus:
 
     def start(self) -> None:
         """Start the global hotkey listener in a background thread."""
+        self._ensure_loop()
+        if not PYNPUT_AVAILABLE:
+            logger.warning("pynput not installed; global panic hotkey listener disabled")
+            return
+
         if self._listener is not None:
             logger.warning("InterruptBus already started")
             return
@@ -157,16 +187,22 @@ class InterruptBus:
         self._interrupt_count += 1
 
         # Set the asyncio event from the listener thread
-        try:
-            self._loop.call_soon_threadsafe(self._halt_event.set)
-        except RuntimeError:
-            # Loop might be closed
-            logger.error("Failed to set halt event: event loop not running")
+        loop = self._ensure_loop()
+        if loop is not None:
+            try:
+                loop.call_soon_threadsafe(self._halt_event.set)
+            except RuntimeError:
+                logger.error("Failed to set halt event: event loop not running")
+        else:
+            self._halt_event.set()
 
         # Notify subscribers
         for callback in self._subscribers:
             try:
-                self._loop.call_soon_threadsafe(callback, event)
+                if loop is not None:
+                    loop.call_soon_threadsafe(callback, event)
+                else:
+                    callback(event)
             except Exception as e:
                 logger.error(f"Subscriber callback failed: {e}")
 

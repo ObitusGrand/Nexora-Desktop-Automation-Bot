@@ -8,10 +8,16 @@ Target: <50ms extraction latency.
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
-from pywinauto import Desktop
-from pywinauto.uia_element_info import UIAElementInfo
+try:
+    from pywinauto import Desktop
+    from pywinauto.uia_element_info import UIAElementInfo
+    PYWINAUTO_AVAILABLE = True
+except ImportError:
+    Desktop = None
+    UIAElementInfo = Any
+    PYWINAUTO_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +126,10 @@ class UIATreeExtractor:
         if elapsed < self.min_interval:
             time.sleep(self.min_interval - elapsed)
 
+        if not PYWINAUTO_AVAILABLE:
+            logger.debug("pywinauto not available; returning empty UIA list")
+            return []
+
         start_time = time.perf_counter()
 
         try:
@@ -156,6 +166,10 @@ class UIATreeExtractor:
         elapsed = now - self._last_extraction_time
         if elapsed < self.min_interval:
             time.sleep(self.min_interval - elapsed)
+
+        if not PYWINAUTO_AVAILABLE:
+            logger.debug("pywinauto not available; returning empty UIA list")
+            return []
 
         start_time = time.perf_counter()
 

@@ -86,6 +86,7 @@ class PerceptionPipeline:
         self.use_uia = use_uia
         self.use_vlm = use_vlm
         self.monitor_index = monitor_index
+        self._last_result: Optional[PerceptionResult] = None
         
         # Initialize components
         self.screen_capture = ScreenCapture()
@@ -201,6 +202,11 @@ class PerceptionPipeline:
                 result.fused_elements = uia_elements + vision_elements
             result.fusion_time_ms = (time.perf_counter() - fusion_start) * 1000
             
+            # Assign Set-of-Mark IDs onto fused elements
+            for idx, elem in enumerate(result.fused_elements, start=1):
+                if isinstance(elem, dict):
+                    elem["som_id"] = idx
+
             # 5. SoM annotation
             try:
                 result.annotated_image = self.som_annotator.annotate(
@@ -222,6 +228,7 @@ class PerceptionPipeline:
                     logger.warning(f"VLM analysis failed: {e}")
             
             result.total_time_ms = (time.perf_counter() - start_time) * 1000
+            self._last_result = result
             
             logger.info(
                 f"Perception cycle complete: {len(result.fused_elements)} elements, "
@@ -233,6 +240,7 @@ class PerceptionPipeline:
         except Exception as e:
             logger.error(f"Perception cycle failed: {e}")
             result.total_time_ms = (time.perf_counter() - start_time) * 1000
+            self._last_result = result
         
         return result
     

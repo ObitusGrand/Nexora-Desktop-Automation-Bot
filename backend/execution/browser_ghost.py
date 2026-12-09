@@ -53,6 +53,11 @@ class BrowserGhost:
     def is_available(self) -> bool:
         """Check if Playwright is available."""
         return _playwright_available
+
+    @property
+    def is_connected(self) -> bool:
+        """Check if connected to an active browser page."""
+        return self._connected and self.page is not None
     
     async def connect(self) -> bool:
         """
@@ -120,20 +125,36 @@ class BrowserGhost:
     
     async def fill_form(self, field_values: Dict[str, str]) -> bool:
         """
-        Fill form fields with the given values.
-        
+        Fill form fields (inputs, textareas, selects, checkboxes, radios) with given values.
+
         Args:
             field_values: Dictionary mapping field selectors to values
-        
+
         Returns:
             True if all fields filled successfully, False otherwise
         """
         if not self._connected or not self.page:
             return False
-        
+
         try:
             for selector, value in field_values.items():
-                await self.page.fill(selector, value)
+                el_type = await self.page.eval_on_selector(
+                    selector,
+                    "el => (el.tagName === 'SELECT' ? 'select' : (el.type || 'text').toLowerCase())",
+                )
+                if el_type == "select":
+                    try:
+                        await self.page.select_option(selector, label=value)
+                    except Exception:
+                        await self.page.select_option(selector, value=value)
+                elif el_type in ("checkbox", "radio"):
+                    truthy = str(value).lower() in ("true", "1", "yes", "on", "checked")
+                    if el_type == "radio" or truthy:
+                        await self.page.check(selector)
+                    else:
+                        await self.page.uncheck(selector)
+                else:
+                    await self.page.fill(selector, value)
             return True
         except Exception as e:
             print(f"Form fill failed: {e}")

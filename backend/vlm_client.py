@@ -68,82 +68,89 @@ class VLMClient:
     
     def __init__(
         self,
-        provider: VLMProvider = VLMProvider.GEMINI,
+        provider: Union[VLMProvider, str] = VLMProvider.GEMINI,
         api_key: Optional[str] = None,
         model: Optional[str] = None,
         base_url: str = "http://127.0.0.1:11434",
     ):
         """
         Initialize VLM client.
-        
+
         Args:
-            provider: VLM provider (gemini, claude, ollama)
+            provider: VLM provider (gemini, claude, ollama, openai)
             api_key: API key for cloud providers (None to read from env)
             model: Model name (defaults per provider)
             base_url: Ollama base URL (ignored for cloud providers)
         """
+        if isinstance(provider, str):
+            try:
+                provider = VLMProvider(provider.lower())
+            except ValueError:
+                provider = VLMProvider.GEMINI
         self.provider = provider
         self.base_url = base_url
-        
+
         # Set API keys
         if api_key:
             self.api_key = api_key
         else:
-            # Read from environment
             if provider == VLMProvider.GEMINI:
                 self.api_key = os.environ.get("GEMINI_API_KEY", "")
             elif provider == VLMProvider.CLAUDE:
                 self.api_key = os.environ.get("CLAUDE_API_KEY", "")
-            elif provider == VLMProvider.OLLAMA:
-                self.api_key = ""  # No auth needed for local Ollama
+            elif provider == VLMProvider.OPENAI:
+                self.api_key = os.environ.get("OPENAI_API_KEY", "")
             else:
                 self.api_key = ""
-        
+
         # Set model defaults
         if model:
             self.model = model
         else:
             if provider == VLMProvider.GEMINI:
-                self.model = "gemini-1.5-flash"
+                self.model = "gemini-2.5-flash"
             elif provider == VLMProvider.CLAUDE:
-                self.model = "claude-3-5-sonnet-20240620"
+                self.model = "claude-sonnet-4-20250514"
             elif provider == VLMProvider.OLLAMA:
-                self.model = "llava:7b"
+                self.model = "qwen2.5-vl-7b"
             else:
                 self.model = "gpt-4o-mini"
     
     def _is_available(self) -> bool:
         """Check if the VLM provider is available/configured."""
-        if self.provider == VLMProvider.GEMINI:
-            return bool(self.api_key)
-        elif self.provider == VLMProvider.CLAUDE:
+        if self.provider in (VLMProvider.GEMINI, VLMProvider.CLAUDE, VLMProvider.OPENAI):
             return bool(self.api_key)
         elif self.provider == VLMProvider.OLLAMA:
-            # Check if Ollama server is reachable
             try:
                 r = requests.get(f"{self.base_url}/api/tags", timeout=2)
                 return r.status_code == 200
-            except:
+            except Exception:
                 return False
-        return True
+        return False
     
     def encode_image(self, image: np.ndarray) -> str:
         """
         Encode a BGR numpy image to base64 JPEG string.
-        
+
         Args:
             image: BGR numpy array (OpenCV format)
-        
+
         Returns:
             Base64-encoded JPEG string
         """
-        import cv2
-        # Convert BGR to RGB
-        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        # Encode as JPEG
-        _, buffer = cv2.imencode('.jpg', rgb, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
-        # Convert to base64
-        b64 = base64.b64encode(buffer).decode('utf-8')
+        try:
+            import cv2
+            rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            _, buffer = cv2.imencode('.jpg', rgb, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+            b64 = base64.b64encode(buffer).decode('utf-8')
+        except ImportError:
+            from io import BytesIO
+            from PIL import Image
+            rgb = image[:, :, ::-1] if image.ndim == 3 and image.shape[2] >= 3 else image
+            pil_img = Image.fromarray(rgb.astype(np.uint8))
+            buf = BytesIO()
+            pil_img.save(buf, format="JPEG", quality=85)
+            b64 = base64.b64encode(buf.getvalue()).decode('utf-8')
         return f"data:image/jpeg;base64,{b64}"
     
     def analyze(
@@ -179,6 +186,8 @@ class VLMClient:
                 return self._analyze_claude(image, prompt)
             elif self.provider == VLMProvider.OLLAMA:
                 return self._analyze_ollama(image, prompt)
+            elif self.provider == VLMProvider.OPENAI:
+                return self._analyze_openai(image, prompt)
             else:
                 return VLMResponse(
                     text="",
@@ -229,10 +238,11 @@ class VLMClient:
                 
                 # Extract token usage
                 token_usage = None
-                if "promptTokenCount" in result and "candidatesTokenCount" in result:
+                usage_meta = result.get("usageMetadata", {})
+                if usage_meta:
                     token_usage = {
-                        "input": result.get("promptTokenCount", 0),
-                        "output": result.get("candidatesTokenCount", 0),
+                        "input": usage_meta.get("promptTokenCount", 0),
+                        "output": usage_meta.get("candidatesTokenCount", 0),
                     }
                 
                 return VLMResponse(
@@ -290,9 +300,14 @@ class VLMClient:
         }
         
         url = "https://api.anthropic.com/v1/messages"
-        
+        headers = {
+            "x-api-key": self.api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+
         try:
-            response = requests.post(url, json=payload, timeout=30)
+            response = requests.post(url, headers=headers, json=payload, timeout=30)
             if response.status_code == 200:
                 result = response.json()
                 text = result.get("content", [{}])[0].get("text", "")
@@ -378,6 +393,66 @@ class VLMClient:
                 provider=self.provider.value,
                 model=self.model,
                 error=f"Ollama API exception: {e}",
+            )
+
+    def _analyze_openai(self, image: np.ndarray, prompt: str) -> VLMResponse:
+        """Analyze using OpenAI Vision Chat Completions API."""
+        b64_image = self.encode_image(image)
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.model,
+            "max_tokens": 1000,
+            "temperature": 0.0,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": b64_image}},
+                    ],
+                }
+            ],
+        }
+        try:
+            response = requests.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers=headers,
+                json=payload,
+                timeout=30,
+            )
+            if response.status_code == 200:
+                result = response.json()
+                text = result.get("choices", [{}])[0].get("message", {}).get("content", "")
+                usage = result.get("usage")
+                token_usage = (
+                    {"input": usage.get("prompt_tokens", 0), "output": usage.get("completion_tokens", 0)}
+                    if usage else None
+                )
+                return VLMResponse(
+                    text=text or "",
+                    success=True,
+                    provider=self.provider.value,
+                    model=self.model,
+                    raw_response=result,
+                    token_usage=token_usage,
+                )
+            return VLMResponse(
+                text="",
+                success=False,
+                provider=self.provider.value,
+                model=self.model,
+                error=f"OpenAI API error {response.status_code}: {response.text}",
+            )
+        except Exception as e:
+            return VLMResponse(
+                text="",
+                success=False,
+                provider=self.provider.value,
+                model=self.model,
+                error=f"OpenAI API exception: {e}",
             )
 
 

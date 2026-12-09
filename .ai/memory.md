@@ -14,51 +14,38 @@ Save this file in the root of your repository as `memory.md`. Instruct your AI c
 
 ## 1. Current Project Status
 * **Project Name:** Nexora (Autonomous Multimodal Desktop Automation Agent)
-* **Current Phase:** Phase 6 — Shadow Learning and Background Task Management *(Complete)*
-* **System Health:** All 6 Phases Complete, all subphases verified
-  * **Phase 1:** Core Infrastructure (Core, State Machine)
+* **Current Phase:** Phase 7 — Full Automation Orchestration *(Complete)*
+* **System Health:** Phases 1–7 Backend Complete & Verified (tests pass with offline mocks/fallbacks)
+  * **Phase 1:** Core Infrastructure (FastAPI, Config, InterruptBus)
   * **Phase 2:** Action Execution and Autonomous Reasoning (Complete)
   * **Phase 3:** Local Memory Vault and Intelligent Form Autofill (Complete)
     * `structured_db.py` — Encrypted SQLite vault
     * `vector_store.py` — ChromaDB vector store
-    * `form_mapper.py` — Semantic form mapper and validation
+    * `form_mapper.py` — Semantic form mapper, alias mapping, and validation
   * **Phase 4:** Full-Duplex Voice Pipeline (Complete)
-    * `audio_stream.py` — Full-duplex sounddevice I/O
+    * `audio_stream.py` — Full-duplex sounddevice I/O (guarded optional import)
     * `vad_bargein.py` — Silero VAD barge-in
     * `stt_engine.py` — Faster-Whisper STT with filler removal
     * `tts_engine.py` — TTS streaming with pyttsx3 fallback
+    * `voice_pipeline.py` — Unified `VoiceController` integrating STT/TTS/VAD/InterruptBus
   * **Phase 5:** Multimodal Perception and VLM Integration (Complete)
     * `omniparser_engine.py` — YOLO + PaddleOCR hybrid vision
     * `fusion.py` — UIA + Vision fusion with IoU dedup
-    * `som_annotator.py` — Set-of-Mark numbered annotation
+    * `som_annotator.py` — Set-of-Mark numbered annotation (OpenCV + PIL fallback)
     * `perception_pipeline.py` — Complete perception orchestration
     * `vlm_client.py` — Unified VLM client (Gemini/Claude/Ollama)
-  * **Phase 6:** Shadow Learning and Background Task Management (Complete)
-    * `task_scheduler.py` — APScheduler background task scheduler
-    * `shadow_pipeline.py` — User behavior capture and pattern storage
-  * **All Dependencies Verified:** ultralytics, paddlepaddle, torch, transformers, sounddevice, faster-whisper, pyttsx3, apscheduler, chromadb, cryptography
-  * **Known Limitations:** YOLO icon weights not installed (skip mode), PaddleOCR oneDNN issue on Python 3.13
-  * **Phase 1:** Core Infrastructure (Core, State Machine)
-  * **Phase 2:** Action Execution and Autonomous Reasoning (Complete)
-  * **Phase 3:** Local Memory Vault and Intelligent Form Autofill (Complete)
-    * `structured_db.py` — Encrypted SQLite vault
-    * `vector_store.py` — ChromaDB vector store
-    * `form_mapper.py` — Semantic form mapper and validation
-  * **Phase 4:** Full-Duplex Voice Pipeline (Complete)
-    * `audio_stream.py` — Full-duplex sounddevice I/O
-    * `vad_bargein.py` — Silero VAD barge-in
-    * `stt_engine.py` — Faster-Whisper STT with filler removal
-    * `tts_engine.py` — TTS streaming with pyttsx3 fallback
-  * **Phase 5:** Multimodal Perception and VLM Integration (Complete)
-    * `omniparser_engine.py` — YOLO + PaddleOCR hybrid vision
-    * `fusion.py` — UIA + Vision fusion with IoU dedup
-    * `som_annotator.py` — Set-of-Mark numbered annotation
-    * `perception_pipeline.py` — Complete perception orchestration
-    * `vlm_client.py` — Unified VLM client (Gemini/Claude/Ollama)
-  * **All Dependencies Verified:** ultralytics, paddlepaddle, torch, transformers, sounddevice, faster-whisper, pyttsx3
-  * **Known Limitations:** YOLO icon weights not installed (skip mode), PaddleOCR oneDNN issue on Python 3.13
-* **Last Updated:** 2026-12-02
-* **System Health:** Bootstrapping (`4/4` Subphases Complete in Phase 4, `3/3` Subphases Complete in Phase 3, `6/6` Phases Complete in Phase 3, `3/3` Subphases Complete in Phase 2, Phase 1 complete)
+  * **Phase 6:** Shadow Learning & Demonstration Workflows (Complete)
+    * `task_scheduler.py` — APScheduler background task scheduler (with Cron + Interval threading fallback)
+    * `shadow_pipeline.py` — User behavior capture, `MEMORY_PROPOSAL` queue, JSON pattern persistence
+    * `event_recorder.py` — `pynput` click/Enter/Tab hook + 300x300 pixel cursor crop logger
+    * `trace_abstractor.py` — Parameterized JSON `SkillTemplate` compiler (LLM + deterministic fallback)
+    * `pattern_miner.py` — Rolling n-gram sequence detector (`>=4` actions x `>=3` repeats) + `SKILL_PROPOSAL`
+  * **Phase 7:** Full Automation Orchestration (Complete)
+    * `backend/core/orchestrator.py` — `NexoraOrchestrator` unifying all 6 subsystems + skill replay
+    * `backend/core/state_machine.py` — Integrated `PerceptionPipeline`, `FormMapper`/`VectorStore`, `ShadowLearningPipeline`, Guardrail confirmation pause, `xray_target` events
+    * `backend/main.py` — Full REST + WebSocket orchestration endpoints (`/tasks/*`, `/confirm/*`, `/form/autofill`, `/perceive`, `/vault/*`, `/shadow/*`, `/scheduler/*`, `/voice/transcript`)
+* **Last Updated:** 2026-12-05
+* **Known Limitations:** `.venv` and system Python have split dependency sets (e.g. `cryptography` in `.venv`, `fastapi`/`cv2`/`torch` in system Python); YOLO icon weights (`weights/icon_detect.pt`), `pywinauto`, `pynput`, `apscheduler`, `sounddevice`, `faster-whisper`, `pyttsx3`, `playwright` not currently installed in local env; `ui/` (plan.md Phase 6 Tauri HUD) intentionally excluded per user request.
 
 ---
 
@@ -166,17 +153,26 @@ Save this file in the root of your repository as `memory.md`. Instruct your AI c
   * **Verification:** State machine initializes with all components (VLM adapter, guardrails, router, browser ghost, OS commands, mouse, keyboard).
   * **Guardrails test:** 'click on Submit in checkout context' → CONFIRM (correctly flagged)
 
+* **[x] Phase 7: Full Automation Orchestration** *(Complete)*
+  * Implemented `backend/core/orchestrator.py` (`NexoraOrchestrator`) integrating Core/Guardrails/InterruptBus, StateMachine, PerceptionPipeline, ExecutionRouter/OS/GUI/BrowserGhost, StructuredVault/VectorStore/FormMapper, VoiceController, and ShadowLearningPipeline/Scheduler.
+  * Implemented `backend/voice/voice_pipeline.py` (`VoiceController`) unifying `AudioStream`, `VADPipeline`, `STTEngine`, `TTSStreamer`, and `InterruptBus` (<50ms barge-in queue flush, filler removal, backchannel suppression).
+  * Upgraded `backend/core/state_machine.py` with `PerceptionPipeline` integration, `execute_form_autofill()` + `ActionType.FILL_FORM`, interactive Guardrail confirmation pause, `xray_target` events, and NumPy SSIM fallback.
+  * Upgraded `backend/main.py` replacing placeholder command echo with live non-blocking `NexoraOrchestrator` WebSocket & REST execution, confirmation/proposal resolution, vault CRUD, perception, and scheduler endpoints.
+  * Fixed cross-module bugs: `InterruptBus.is_halted`/`is_interrupted` & loop binding, `VLMAdapter` missing `import asyncio` & settings credentials + REST fallback, `VLMClient` missing Anthropic headers, `KeyboardController.clear_field()` `DEFAULT_FIELD_CLEAR_DELAY_MS`, `PerceptionPipeline._last_result`/`som_id`, `FormMapper` alias matching (`full_name`/`prn`/`github_url`/`linkedin_url`/`date_of_birth`) & confidence scoring, `Settings` `NEXORA_*` env var aliases in `backend/config.py`, and guarded optional imports across modules.
+  * Added automated test suites in `tests/test_phase7_orchestration.py` and `tests/test_phase7_api.py`.
+
+* **[x] Phase 4 (`plan.md`) / Demonstration Shadow Learning:** *(Complete)*
+  * Implemented `backend/shadow_learning/event_recorder.py` (`EventRecorder` capturing 300x300 cursor crops + UIA/window metadata on click/Enter/Tab).
+  * Implemented `backend/shadow_learning/trace_abstractor.py` (`TraceAbstractor` compiling traces into parameterized JSON `SkillTemplate`s with LLM + deterministic fallback).
+  * Implemented `backend/shadow_learning/pattern_miner.py` (`PatternMiner` rolling n-gram hash of `(ProcessName, ElementRole, ActionType)` detecting >=4-step sequences repeated >=3 times).
+  * Wired recording, skill compilation, `SKILL_PROPOSAL` broadcast/resolution, and parameterized `replay_skill()` into `NexoraOrchestrator` and `backend/main.py`.
+
 ---
 
 ## 3. Next Plan of Action (Immediate Builder Queue)
-1. **Begin Phase 7:** Full Automation Orchestration (integrating all 6 prior phases into end-to-end workflow)
-2. **Download model weights:** Obtain YOLO icon detection model (`weights/icon_detect.pt`) for full vision capability.
-3. **Resolve PaddleOCR oneDNN issue:** Either use GPU-enabled paddlepaddle or switch to an alternative OCR (e.g., EasyOCR, Tesseract) for CPU-only fallback.
-4. **Test end-to-end:** Run a full task execution with VLM integration (requires API key).
-5. **Install Playwright:** `pip install playwright && playwright install chromium` for browser automation testing.
-6. **Integrate Phase 3 with Phase 2:** Connect FormMapper to StateMachine for automated form filling.
-7. **Integrate Phase 4 with Phase 2:** Connect voice pipeline to state machine for voice-controlled automation.
-8. **Integrate Phase 5 with Phase 2:** Connect perception pipeline to state machine for vision-guided automation.
+1. **Sync Python environment (`.venv`):** Run `pip install -r requirements.txt` (after CUDA PyTorch if GPU available) + `playwright install chromium` to unify dependencies.
+2. **Download model weights & configure keys:** Obtain `weights/icon_detect.pt` and configure `GEMINI_API_KEY` / `CLAUDE_API_KEY` / `OPENAI_API_KEY` or local Ollama in `.env` for live VLM testing.
+3. **Optional Frontend (`plan.md` Phase 6 UI in `ui/`):** Build Tauri v2 + React HUD overlay when UI work is requested.
 
 ---
 
@@ -216,7 +212,7 @@ Save this file in the root of your repository as `memory.md`. Instruct your AI c
 | `DEC-001` | Python Version Pinning | Locked | Use **Python 3.12** (Python 3.13+ has compatibility issues with Florence-2 / transformers wheels). |
 | `DEC-002` | VLM Provider Abstraction | Locked | Implement `LiteLLM` / unified adapter in `state_machine.py` so switching between Gemini 2.5 Flash API and local Ollama `Qwen2.5-VL` requires only a `.env` flag change. |
 | `DEC-003` | Local Vault Encryption | Pending (Phase 3) | Use `cryptography.fernet` key derived via `PBKDF2HMAC` stored in OS keyring (`keyring` library) so SQLite autofill data is never stored in plaintext on disk. |
-| `DEC-004` | OCR Engine Fallback | Pending | PaddleOCR 3.x has oneDNN incompatibility on CPU. Evaluate EasyOCR or Tesseract as CPU-only fallback, or require CUDA-enabled paddlepaddle for full functionality. |
+| `DEC-004` | OCR Engine Fallback | Complete | PaddleOCR constructor/runtime errors now fall back automatically to EasyOCR or pytesseract when installed, with `FLAGS_use_mkldnn=0` / `PADDLE_DISABLE_ONEDNN=1`. |
 | `DEC-005` | Vault Key Storage | Complete | Uses OS keyring (keyring library) for master key, with PBKDF2HMAC fallback for password-derived keys. SQLite + Fernet encryption for all vault values. |
 
 ---
@@ -364,3 +360,48 @@ Save this file in the root of your repository as `memory.md`. Instruct your AI c
   - `vlm_provider` NameError in `_lazy_init()` — fixed to `self.vlm_provider`
   - Micro-jitter range clipping was too narrow (sigma=0.5, clipped to [1,3]) — fixed sigma to 1.5 and allowed negative jitter
 - **Next Immediate Task:** Begin Phase 3 — Local Memory Vault and Intelligent Form Autofill
+
+### Session Entry: 2026-12-05 14:06
+- **Subphase Executed:** Phase 7 — Full Automation Orchestration & Cross-Module Integration Fixes
+- **Files Created/Modified:**
+  - `backend/core/orchestrator.py` — Master `NexoraOrchestrator` unifying all 6 prior subsystems
+  - `backend/voice/voice_pipeline.py` — Unified `VoiceController` (full-duplex STT/TTS/VAD/InterruptBus)
+  - `backend/core/state_machine.py` — Integrated `PerceptionPipeline`, `FormMapper`/`VectorStore` autofill, interactive `GUARDRAIL_CONFIRM` pause, `xray_target` events
+  - `backend/main.py` — Wired FastAPI REST & WebSocket `/ws/agent` endpoints to `NexoraOrchestrator`
+  - `backend/core/interrupt_bus.py`, `backend/core/vlm_adapter.py`, `backend/vlm_client.py`, `backend/config.py`, `backend/memory_vault/form_mapper.py`, `backend/memory_vault/structured_db.py`, `backend/perception/*.py`, `backend/execution/*.py`, `backend/voice/audio_stream.py`, `backend/voice/vad_bargein.py`, `backend/shadow_learning/*.py`, `backend/*/__init__.py` — Cross-module bug fixes and optional import guards
+  - `tests/test_phase7_orchestration.py`, `tests/test_phase7_api.py`, `tests/__init__.py` — Automated integration & API tests
+- **Verification Gate Result:** PASS
+  - `.venv\Scripts\python.exe -m pytest tests/ -v`: 11 passed, 2 skipped (FastAPI tests skipped in `.venv` where `fastapi` is absent; `StructuredVault` Fernet round-trip passed).
+  - `python -m unittest tests.test_phase7_orchestration tests.test_phase7_api -v`: 13 tests run, OK (1 skipped for `cryptography` in system Python; both FastAPI REST and WebSocket interactive confirmation tests passed).
+- **Bugs Encountered & Resolved:**
+  - `StateMachine` checked `self._interrupt_bus.is_interrupted` (`InterruptBus` only exposed `is_halted`) and re-created perception components on every call (`self._perception` never assigned). Fixed both.
+  - `VLMAdapter` used `asyncio.to_thread` without `import asyncio`, ignored `settings` API keys, and `VLMClient._analyze_claude` omitted Anthropic auth headers. Fixed all three.
+  - `KeyboardController.clear_field()` referenced `self.DEFAULT_FIELD_CLEAR_DELAY_MS` instead of module constant. Fixed.
+  - `FormMapper` failed to match `StructuredVault.STANDARD_FIELDS` (`full_name`, `prn`, `github_url`, `linkedin_url`, `date_of_birth`) and scored multi-word labels (`"Enter your Roll Number / PRN"`) below `0.5`. Fixed with `VAULT_KEY_ALIASES` and word-boundary scoring.
+  - `Settings` in `backend/config.py` missed `NEXORA_*` env aliases (`NEXORA_SESSION_TOKEN`, `NEXORA_FORCE_CPU`, `NEXORA_VRAM_BUDGET_GB`, `NEXORA_VLM_PROVIDER`, `NEXORA_DATA_DIR`). Fixed via `AliasChoices`.
+  - `PerceptionPipeline.get_element_by_id()` read uninitialized `_last_result` and missing `som_id` tags. Fixed.
+  - Guarded optional package imports (`pynput`, `pywinauto`, `cv2`, `mss`, `pyautogui`, `pyperclip`, `sounddevice`, `apscheduler`, `loguru`, `cryptography`) so partial environments load cleanly.
+- **Next Immediate Task:** Implement `plan.md` Phase 6 UI (`ui/`) or unify `.venv` dependencies and test with live VLM API keys and model weights.
+
+### Session Entry: 2026-12-05 14:19
+- **Subphase Executed:** Phase 4 (`plan.md`) Shadow Learning by Demonstration + Full Codebase Audit & Repairs
+- **Files Created/Modified:**
+  - `backend/shadow_learning/event_recorder.py`, `trace_abstractor.py`, `pattern_miner.py`, `__init__.py` — Demonstration recording, skill abstraction, and rolling n-gram pattern mining
+  - `backend/core/orchestrator.py`, `backend/main.py` — Wired demonstration recording, `SKILL_PROPOSAL`, compilation, and parameterized replay endpoints
+  - `backend/vlm_client.py`, `backend/core/guardrails.py`, `backend/core/vlm_adapter.py`, `backend/perception/screen_capture.py`, `backend/perception/omniparser_engine.py`, `backend/perception/som_annotator.py`, `backend/perception/fusion.py`, `backend/execution/bezier_mouse.py`, `backend/execution/keyboard_controller.py`, `backend/execution/os_commands.py`, `backend/execution/router.py`, `backend/execution/browser_ghost.py`, `backend/memory_vault/structured_db.py`, `backend/memory_vault/vector_store.py`, `backend/memory_vault/form_mapper.py`, `backend/voice/audio_stream.py`, `backend/voice/vad_bargein.py`, `backend/voice/stt_engine.py`, `backend/voice/tts_engine.py`, `backend/shadow_learning/task_scheduler.py`, `backend/shadow_learning/shadow_pipeline.py` — Codebase-wide bug repairs
+  - `requirements.txt`, `start_server.py`, `test_verification_1_1.py`, `.env.example` — Updated full dependency list and console encoding safety
+  - `tests/test_shadow_learning_demo.py`, `tests/test_phase7_api.py` — Expanded tests covering repairs and Verification Gate 4.3
+- **Verification Gate Result:** PASS
+  - `compileall`: exit code 0 across `backend/`, `start_server.py`, `test_verification_1_1.py`, `tests/`
+  - `.venv\Scripts\python.exe -m pytest tests/ -v`: 22 passed, 2 skipped (FastAPI tests skipped in `.venv`)
+  - `python -m unittest tests.test_phase7_orchestration tests.test_phase7_api tests.test_shadow_learning_demo -v`: 24 tests run, OK (2 cryptography tests skipped in system Python)
+- **Bugs Encountered & Resolved:**
+  - `AudioStream`: duplex `sd.Stream` was invoked with 4-arg `_output_callback`; switched to separate `sd.InputStream`/`sd.OutputStream` with PCM dtype conversion.
+  - `BezierCursor.move_and_click`: `clicks=2` executed 3 clicks; fixed loop and `MouseController.drag_to` attribute update.
+  - `ExecutionRouter`: `URL_PATTERN` falsely matched filenames like `resume.pdf` as `BROWSER_DOM` URLs; restricted TLD matching.
+  - `Guardrails`: substring matching caused false positives (`"design"` matching `'sign'`, `"information"` matching `'format'`); switched to word-boundary matching.
+  - `StructuredVault`: password-derived PBKDF2 salt was not persisted across reopen; persisted `.salt` sidecar and added `try/finally` DB close guards.
+  - `VLMClient` & `VLMAdapter`: `VLMClient` crashed when passed string provider from `PerceptionPipeline`, had `openai` unimplemented, and misread Gemini `usageMetadata`; fixed all + prose-wrapped JSON extraction in `VLMAdapter`.
+  - `ScreenCapture` & `SoMAnnotator`: fixed `SetProcessDpiAwarenessContext` lookup (`user32` instead of `shcore`) and top-edge tag clamping.
+  - `BrowserGhost`, `VectorStore`, `FormMapper`, `OmniParserEngine`, `STTEngine`, `TTSEngine`, `ShadowLearningPipeline`, `ShadowLearningScheduler`: fixed form control handling, Chroma `n_results` clamping, PRN regex & option matching, EasyOCR/pytesseract CPU fallbacks, filler preservation on `"like"`, COM thread safety for `pyttsx3`, Cron fallback timing, and JSON pattern persistence.
+- **Next Immediate Task:** Unify `.venv` dependencies (`pip install -r requirements.txt`), add model weights/API keys when ready for live runs, or build `ui/` if requested later.

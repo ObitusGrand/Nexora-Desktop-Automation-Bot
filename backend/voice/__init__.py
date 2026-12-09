@@ -14,6 +14,7 @@ from backend.voice.audio_stream import AudioStream
 from backend.voice.vad_bargein import SileroVAD, BargeInController, VADPipeline
 from backend.voice.stt_engine import STTEngine, TranscriptionResult
 from backend.voice.tts_engine import TTSEngine, TTSStreamer
+from backend.voice.voice_pipeline import VoiceController
 
 # Note: Kokoro TTS not available on Python 3.13; using pyttsx3 fallback
 try:
@@ -31,4 +32,5 @@ __all__ = [
     "TranscriptionResult",
     "TTSEngine",
     "TTSStreamer",
+    "VoiceController",
 ]

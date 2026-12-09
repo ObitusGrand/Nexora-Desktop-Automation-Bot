@@ -19,8 +19,19 @@ import math
 import time
 from typing import Optional, Tuple
 
-import pyautogui
-import pyperclip
+try:
+    import pyautogui
+    PYAUTOGUI_AVAILABLE = True
+except ImportError:
+    pyautogui = None
+    PYAUTOGUI_AVAILABLE = False
+
+try:
+    import pyperclip
+    PYPERCLIP_AVAILABLE = True
+except ImportError:
+    pyperclip = None
+    PYPERCLIP_AVAILABLE = False
 
 
 # --- Configuration ---
@@ -62,9 +73,11 @@ class BezierCursor:
         self.hover_pause_ms = hover_pause_ms or DEFAULT_HOVER_PAUSE_MS
         self.click_hold_ms = click_hold_ms or DEFAULT_CLICK_HOLD_MS
         self.jitter_range = jitter_range or MICRO_JITTER_RANGE
-        
-        # Current cursor position
-        self._current_x, self._current_y = pyautogui.position()
+
+        if PYAUTOGUI_AVAILABLE:
+            self._current_x, self._current_y = pyautogui.position()
+        else:
+            self._current_x, self._current_y = 0, 0
     
     def _cubic_bezier(self, t: float, p0: Tuple[float, float], 
                       p1: Tuple[float, float], p2: Tuple[float, float], 
@@ -137,6 +150,10 @@ class BezierCursor:
             target_y: Target y coordinate
             sample_interval_ms: Time between cursor position samples in ms
         """
+        if not PYAUTOGUI_AVAILABLE:
+            self._current_x, self._current_y = target_x, target_y
+            return
+
         start_x, start_y = pyautogui.position()
         
         # Calculate trajectory parameters
@@ -208,26 +225,22 @@ class BezierCursor:
         """
         # Step 1: Move to target with Bezier trajectory
         self.move_to(target_x, target_y)
-        
+
+        if not PYAUTOGUI_AVAILABLE:
+            return
+
         # Step 2: Optional hover pause
         if hover:
             time.sleep(self.hover_pause_ms / 1000.0)
-        
-        # Step 3: mouseDown
-        pyautogui.mouseDown(button=button)
-        time.sleep(self.click_hold_ms / 1000.0)
-        
-        # Step 4: mouseUp
-        pyautogui.mouseUp(button=button)
-        
-        # If multiple clicks, add interval between them
-        if clicks > 1 and button == 'left':
-            time.sleep(100 / 1000.0)  # 100ms between clicks
-        
-        # Perform additional clicks
-        for _ in range(clicks - 1):
-            pyautogui.click(button=button, clicks=clicks, interval=0)
-            time.sleep(100 / 1000.0)
+
+        # Step 3-5: Perform exact number of clicks with human-like hold
+        total_clicks = max(1, int(clicks))
+        for click_idx in range(total_clicks):
+            pyautogui.mouseDown(button=button)
+            time.sleep(self.click_hold_ms / 1000.0)
+            pyautogui.mouseUp(button=button)
+            if click_idx < total_clicks - 1:
+                time.sleep(0.08)
 
 
 class MouseController:
@@ -254,7 +267,11 @@ class MouseController:
         """
         # Small delay before click to simulate human thought
         time.sleep(random.uniform(20, 50) / 1000.0)
-        
+
+        if not PYAUTOGUI_AVAILABLE:
+            self._last_click_time = time.time()
+            return
+
         # Verify cursor focus (re-read position and ensure it's reasonable)
         current_x, current_y = pyautogui.position()
         dist = math.hypot(current_x - target_x, current_y - target_y)
@@ -296,18 +313,24 @@ class MouseController:
         """
         Drag cursor from current position to target coordinates.
         """
-        start_x, start_y = pyautogui.position()
-        
+        if not PYAUTOGUI_AVAILABLE:
+            self._current_x, self._current_y = target_x, target_y
+            return
+
+        if not PYAUTOGUI_AVAILABLE:
+            self.bezier._current_x, self.bezier._current_y = target_x, target_y
+            return
+
         duration = duration_ms or random.randint(200, 400)
-        
+
         # Human-like drag with micro-movements
         pyautogui.dragTo(
             target_x, target_y,
             duration=duration / 1000.0,
             button='left'
         )
-        
-        self._current_x, self._current_y = pyautogui.position()
+
+        self.bezier._current_x, self.bezier._current_y = pyautogui.position()
 
 
 # Convenience function for quick clicks

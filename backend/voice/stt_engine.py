@@ -24,22 +24,24 @@ except ImportError:
     FASTER_WHISPER_AVAILABLE = False
 
 
-# Filler words to strip (isolated hesitation tokens)
-FILLER_TOKENS = {
-    'um', 'uh', 'er', 'ah', 'hmm', 'hm', 'like', 'so', 'well',
-    'you know', 'i mean', 'basically', 'actually', 'literally',
-}
+# Core hesitation tokens that should always be stripped when isolated
+CORE_FILLER_TOKENS = {'um', 'uh', 'er', 'ah', 'hmm', 'hm'}
+
+# Contextual filler tokens (stripped at utterance start or alongside other fillers)
+CONTEXTUAL_FILLERS = {'like', 'so', 'well', 'basically', 'actually', 'literally'}
+
+# Legacy combined set preserved for backwards compatibility
+FILLER_TOKENS = CORE_FILLER_TOKENS | CONTEXTUAL_FILLERS | {'you know', 'i mean'}
 
 # Backchannel words that suppress barge-in during TTS
 BACKCHANNELS = {
     'uh-huh', 'uh huh', 'okay', 'ok', 'yeah', 'yes', 'right',
     'mm-hmm', 'mmm', 'hmm', 'sure', 'got it', 'i see',
-    'go on', 'continue', 'uh-huh', 'mhm',
+    'go on', 'continue', 'mhm',
 }
 
-# Regex patterns for filler detection
+# Regex patterns for multi-word filler phrases
 FILLER_PATTERNS = [
-    r'\b(um|uh|er|ah|hmm|hm)\b',
     r'\b(you know|i mean)\b',
     r'\b(basically|actually|literally)\b',
 ]
@@ -211,39 +213,39 @@ class STTEngine:
     
     def _strip_fillers(self, text: str) -> tuple:
         """
-        Strip filler words from text.
-        
-        Removes isolated hesitation tokens (um, uh, er, ah, hmm, like)
-        and filler phrases (you know, i mean, basically, etc.).
-        
-        Returns:
-            (cleaned_text, filler_count)
+        Strip filler words from text without breaking legitimate commands like
+        'click the like button'.
         """
-        original = text
         filler_count = 0
-        
-        # Token-level filtering
-        words = text.split()
-        cleaned_words = []
-        
-        for word in words:
-            word_lower = word.lower().strip('.,!?;:')
-            if word_lower in FILLER_TOKENS:
-                filler_count += 1
-                continue
-            cleaned_words.append(word)
-        
-        cleaned_text = ' '.join(cleaned_words)
-        
-        # Pattern-based filtering for multi-word fillers
+        cleaned_text = text
+
+        # Multi-word / discourse phrase filtering first
         for pattern in FILLER_PATTERNS:
             matches = re.findall(pattern, cleaned_text, flags=re.IGNORECASE)
             filler_count += len(matches)
             cleaned_text = re.sub(pattern, '', cleaned_text, flags=re.IGNORECASE)
-        
-        # Clean up extra whitespace
+
+        words = cleaned_text.split()
+        cleaned_words = []
+        at_start = True
+
+        for idx, word in enumerate(words):
+            word_lower = word.lower().strip('.,!?;:')
+            if word_lower in CORE_FILLER_TOKENS:
+                filler_count += 1
+                continue
+            if word_lower in {'like', 'so', 'well'}:
+                # Strip only at utterance start or immediately after/before another filler
+                next_lower = words[idx + 1].lower().strip('.,!?;:') if idx + 1 < len(words) else ''
+                if at_start or word.endswith(',') or next_lower in CORE_FILLER_TOKENS:
+                    filler_count += 1
+                    continue
+            at_start = False
+            cleaned_words.append(word)
+
+        cleaned_text = ' '.join(cleaned_words)
         cleaned_text = ' '.join(cleaned_text.split())
-        
+
         return cleaned_text, filler_count
     
     def _is_backchannel(self, text: str) -> bool:

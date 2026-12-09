@@ -13,12 +13,127 @@ Features:
 
 import atexit
 import logging
+import threading
+import time
 from typing import Any, Callable, Dict, List, Optional
 
-from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.cron import CronTrigger
-from apscheduler.triggers.interval import IntervalTrigger
-from apscheduler.executors.pool import ThreadPoolExecutor
+try:
+    from apscheduler.schedulers.background import BackgroundScheduler
+    from apscheduler.triggers.cron import CronTrigger
+    from apscheduler.triggers.interval import IntervalTrigger
+    from apscheduler.executors.pool import ThreadPoolExecutor
+    APSCHEDULER_AVAILABLE = True
+except ImportError:
+    APSCHEDULER_AVAILABLE = False
+
+    class CronTrigger:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        def next_delay_seconds(self) -> float:
+            """Estimate delay in seconds until the next cron match for fallback mode."""
+            from datetime import datetime, timedelta
+            now = datetime.now()
+            target_sec = self.kwargs.get("second")
+            target_min = self.kwargs.get("minute")
+            target_hour = self.kwargs.get("hour")
+            if target_sec is not None and target_min is None and target_hour is None:
+                return 60.0
+            candidate = now.replace(second=0 if target_sec is None else int(target_sec), microsecond=0)
+            if target_min is not None:
+                candidate = candidate.replace(minute=int(target_min))
+            if target_hour is not None:
+                candidate = candidate.replace(hour=int(target_hour))
+            if candidate <= now:
+                if target_hour is not None:
+                    candidate += timedelta(days=1)
+                elif target_min is not None:
+                    candidate += timedelta(hours=1)
+                else:
+                    candidate += timedelta(minutes=1)
+            return max(0.5, (candidate - now).total_seconds())
+
+    class IntervalTrigger:
+        def __init__(self, seconds: int = 60, **kwargs):
+            self.seconds = max(0.1, float(seconds))
+            self.kwargs = kwargs
+
+    class ThreadPoolExecutor:
+        def __init__(self, max_workers: int = 10):
+            self.max_workers = max_workers
+
+    class BackgroundScheduler:
+        """Lightweight threading fallback when APScheduler is not installed."""
+
+        def __init__(self, executors=None, job_defaults=None):
+            self._jobs: Dict[str, Dict[str, Any]] = {}
+            self._running = False
+            self._stop_event = threading.Event()
+            self._lock = threading.Lock()
+
+        def start(self):
+            self._running = True
+            self._stop_event.clear()
+            with self._lock:
+                for job in self._jobs.values():
+                    self._start_job_thread(job)
+
+        def shutdown(self, wait: bool = True):
+            self._running = False
+            self._stop_event.set()
+            if wait:
+                with self._lock:
+                    threads = [j.get("thread") for j in self._jobs.values() if j.get("thread")]
+                for t in threads:
+                    t.join(timeout=1.0)
+
+        def remove_all_jobs(self):
+            with self._lock:
+                self._jobs.clear()
+
+        def add_job(self, func, trigger, id: str, replace_existing: bool = True):
+            with self._lock:
+                if id in self._jobs and not replace_existing:
+                    raise ValueError(f"Job {id} already exists")
+                cancel_event = threading.Event()
+                if id in self._jobs and self._jobs[id].get("cancel"):
+                    self._jobs[id]["cancel"].set()
+                job = {"id": id, "func": func, "trigger": trigger, "cancel": cancel_event, "thread": None}
+                self._jobs[id] = job
+                if self._running:
+                    self._start_job_thread(job)
+                return job
+
+        def _start_job_thread(self, job: Dict[str, Any]):
+            if job.get("thread") and job["thread"].is_alive():
+                return
+
+            def runner():
+                while not self._stop_event.is_set() and not job["cancel"].is_set():
+                    trig = job["trigger"]
+                    if hasattr(trig, "next_delay_seconds"):
+                        interval = trig.next_delay_seconds()
+                    else:
+                        interval = getattr(trig, "seconds", 60.0)
+                    if job["cancel"].wait(timeout=interval) or self._stop_event.is_set():
+                        break
+                    try:
+                        job["func"]()
+                    except Exception:
+                        pass
+
+            t = threading.Thread(target=runner, daemon=True, name=f"FallbackJob-{job['id']}")
+            job["thread"] = t
+            t.start()
+
+        def remove_job(self, job_id: str):
+            with self._lock:
+                job = self._jobs.pop(job_id, None)
+                if job and job.get("cancel"):
+                    job["cancel"].set()
+
+        def get_job(self, job_id: str):
+            return self._jobs.get(job_id)
 
 logger = logging.getLogger(__name__)
 

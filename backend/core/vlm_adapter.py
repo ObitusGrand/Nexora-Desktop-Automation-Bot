@@ -15,15 +15,22 @@ Features:
 - Provider switching via .env flag
 """
 
+import asyncio
 import base64
 import json
 import logging
 import time
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from io import BytesIO
 
 import numpy as np
-import cv2
+
+try:
+    import cv2
+    CV2_AVAILABLE = True
+except ImportError:
+    cv2 = None
+    CV2_AVAILABLE = False
 
 from pydantic import BaseModel, Field
 from backend.core.state_machine import VLMAction, ActionType, RiskLevel
@@ -54,15 +61,30 @@ class VLMAdapter:
         self,
         provider: str = "gemini",
         api_key: Optional[str] = None,
-        ollama_base_url: str = "http://127.0.0.1:11434",
-        ollama_model: str = "qwen2.5-vl-7b",
+        ollama_base_url: Optional[str] = None,
+        ollama_model: Optional[str] = None,
     ):
         self.provider = provider.lower()
         self.api_key = api_key
-        self.ollama_base_url = ollama_base_url
-        self.ollama_model = ollama_model
-        
+        self.ollama_base_url = ollama_base_url or "http://127.0.0.1:11434"
+        self.ollama_model = ollama_model or "qwen2.5-vl-7b"
+
+        try:
+            from backend.config import settings
+            if not self.api_key:
+                if self.provider == "gemini":
+                    self.api_key = settings.gemini_api_key
+                elif self.provider == "claude":
+                    self.api_key = settings.claude_api_key
+            if ollama_base_url is None:
+                self.ollama_base_url = settings.ollama_base_url
+            if ollama_model is None:
+                self.ollama_model = settings.ollama_vlm_model
+        except Exception:
+            pass
+
         self._client = None
+        self._rest_mode = False
         self._initialized = False
     
     def _lazy_init(self):
@@ -82,33 +104,39 @@ class VLMAdapter:
         self._initialized = True
     
     def _init_gemini(self):
-        """Initialize Gemini client."""
+        """Initialize Gemini client (SDK with REST fallback)."""
+        if not self.api_key or self.api_key == "your_gemini_api_key_here":
+            logger.warning("Gemini API key not provided")
+            self._client = None
+            return
         try:
             import google.generativeai as genai
-            if self.api_key:
-                genai.configure(api_key=self.api_key)
-                self._client = genai.GenerativeModel('gemini-2.5-flash')
-                logger.info("Gemini VLM client initialized")
-            else:
-                logger.warning("Gemini API key not provided")
-                self._client = None
+            genai.configure(api_key=self.api_key)
+            self._client = genai.GenerativeModel('gemini-2.5-flash')
+            self._rest_mode = False
+            logger.info("Gemini VLM client initialized")
         except ImportError:
-            logger.error("google-generativeai not installed. Install with: pip install google-generativeai")
-            self._client = None
-    
+            import requests
+            self._client = requests
+            self._rest_mode = True
+            logger.info("Gemini VLM initialized in REST fallback mode")
+
     def _init_claude(self):
-        """Initialize Claude client."""
+        """Initialize Claude client (SDK with REST fallback)."""
+        if not self.api_key or self.api_key == "your_claude_api_key_here":
+            logger.warning("Claude API key not provided")
+            self._client = None
+            return
         try:
             import anthropic
-            if self.api_key:
-                self._client = anthropic.Anthropic(api_key=self.api_key)
-                logger.info("Claude VLM client initialized")
-            else:
-                logger.warning("Claude API key not provided")
-                self._client = None
+            self._client = anthropic.Anthropic(api_key=self.api_key)
+            self._rest_mode = False
+            logger.info("Claude VLM client initialized")
         except ImportError:
-            logger.error("anthropic not installed. Install with: pip install anthropic")
-            self._client = None
+            import requests
+            self._client = requests
+            self._rest_mode = True
+            logger.info("Claude VLM initialized in REST fallback mode")
     
     def _init_ollama(self):
         """Initialize Ollama client."""
@@ -128,14 +156,24 @@ class VLMAdapter:
     
     def _encode_image(self, image: np.ndarray) -> str:
         """Encode image as base64 string."""
-        # Convert BGR to RGB
-        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        # Encode as JPEG
-        _, buffer = cv2.imencode('.jpg', rgb, [cv2.IMWRITE_JPEG_QUALITY, 85])
-        return base64.b64encode(buffer).decode('utf-8')
+        if CV2_AVAILABLE:
+            rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            _, buffer = cv2.imencode('.jpg', rgb, [cv2.IMWRITE_JPEG_QUALITY, 85])
+            return base64.b64encode(buffer).decode('utf-8')
+        from PIL import Image
+        rgb = image[:, :, ::-1] if image.ndim == 3 and image.shape[2] >= 3 else image
+        pil_img = Image.fromarray(rgb.astype(np.uint8))
+        buf = BytesIO()
+        pil_img.save(buf, format="JPEG", quality=85)
+        return base64.b64encode(buf.getvalue()).decode('utf-8')
     
-    def _build_prompt(self, elements: list, task: str) -> str:
-        """Build the VLM prompt with element registry and task."""
+    def _build_prompt(
+        self,
+        elements: list,
+        task: str,
+        history: Optional[List[Dict[str, Any]]] = None,
+    ) -> str:
+        """Build the VLM prompt with element registry, history, and task."""
         element_lines = []
         for elem in elements:
             element_lines.append(
@@ -145,11 +183,21 @@ class VLMAdapter:
             )
         
         elements_text = "\n".join(element_lines)
+        history_text = ""
+        if history:
+            recent = history[-5:]
+            lines = [
+                f"- Step {idx + 1}: {item.get('action')} target={item.get('target_id')} "
+                f"value={item.get('value')} success={item.get('success')} "
+                f"verified={item.get('verification_passed')}"
+                for idx, item in enumerate(recent)
+            ]
+            history_text = "\nPREVIOUS ACTIONS:\n" + "\n".join(lines) + "\n"
         
         prompt = f"""You are NEXORA, an autonomous desktop automation agent. You can see the screen with numbered UI elements.
 
 TASK: {task}
-
+{history_text}
 SCREEN ELEMENTS (numbered with [ID]):
 {elements_text}
 
@@ -158,7 +206,7 @@ Based on the screenshot and element list, determine the next action to take.
 Respond with a JSON object in this exact format:
 {{
     "thought": "Your reasoning about the current state and what to do next",
-    "action_type": "click|type|scroll|open_folder|open_app|navigate|wait|finish|ask_user",
+    "action_type": "click|type|scroll|open_folder|open_app|navigate|fill_form|wait|finish|ask_user",
     "target_id": <element ID number or null>,
     "value": "<text to type, URL to navigate, folder name, or null>",
     "risk_level": "safe|confirm",
@@ -168,6 +216,7 @@ Respond with a JSON object in this exact format:
 Rules:
 - Use "finish" when the task is complete
 - Use "ask_user" when you need clarification
+- Use "fill_form" when filling multiple form fields from user profile memory
 - Set risk_level to "confirm" for form submissions, deletions, or payments
 - Set target_id to the element number you want to interact with
 - For typing, set value to the text to type
@@ -182,6 +231,7 @@ Respond ONLY with the JSON object, no other text."""
         image: np.ndarray,
         elements: list,
         task: str,
+        history: Optional[List[Dict[str, Any]]] = None,
     ) -> Optional[VLMAction]:
         """
         Get the next action from the VLM.
@@ -190,6 +240,7 @@ Respond ONLY with the JSON object, no other text."""
             image: Screenshot as BGR numpy array
             elements: Fused element list with SoM IDs
             task: Natural language task description
+            history: Optional recent execution history
         
         Returns:
             VLMAction or None if failed
@@ -202,7 +253,7 @@ Respond ONLY with the JSON object, no other text."""
         
         try:
             image_b64 = self._encode_image(image)
-            prompt = self._build_prompt(elements, task)
+            prompt = self._build_prompt(elements, task, history=history)
             
             if self.provider == "gemini":
                 return await self._gemini_call(image_b64, prompt)
@@ -216,11 +267,35 @@ Respond ONLY with the JSON object, no other text."""
             return None
     
     async def _gemini_call(self, image_b64: str, prompt: str) -> Optional[VLMAction]:
-        """Call Gemini API."""
+        """Call Gemini API (SDK or REST fallback)."""
         try:
-            import google.generativeai as genai
-            from google.generativeai.types import content_types
-            
+            if self._rest_mode:
+                url = (
+                    "https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"gemini-2.5-flash:generateContent?key={self.api_key}"
+                )
+                payload = {
+                    "contents": [
+                        {
+                            "role": "user",
+                            "parts": [
+                                {"text": prompt},
+                                {"inline_data": {"mime_type": "image/jpeg", "data": image_b64}},
+                            ],
+                        }
+                    ],
+                    "generationConfig": {"temperature": 0.0, "maxOutputTokens": 1024},
+                }
+                response = await asyncio.to_thread(
+                    self._client.post, url, json=payload, timeout=30
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    text = data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                    return self._parse_response(text)
+                logger.error(f"Gemini REST error {response.status_code}: {response.text[:300]}")
+                return None
+
             # Build content with image
             image_part = {
                 "mime_type": "image/jpeg",
@@ -239,8 +314,48 @@ Respond ONLY with the JSON object, no other text."""
             return None
     
     async def _claude_call(self, image_b64: str, prompt: str) -> Optional[VLMAction]:
-        """Call Claude API."""
+        """Call Claude API (SDK or REST fallback)."""
         try:
+            if self._rest_mode:
+                headers = {
+                    "x-api-key": self.api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                }
+                payload = {
+                    "model": "claude-sonnet-4-20250514",
+                    "max_tokens": 1024,
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": [
+                                {
+                                    "type": "image",
+                                    "source": {
+                                        "type": "base64",
+                                        "media_type": "image/jpeg",
+                                        "data": image_b64,
+                                    },
+                                },
+                                {"type": "text", "text": prompt},
+                            ],
+                        }
+                    ],
+                }
+                response = await asyncio.to_thread(
+                    self._client.post,
+                    "https://api.anthropic.com/v1/messages",
+                    headers=headers,
+                    json=payload,
+                    timeout=30,
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    text = data.get("content", [{}])[0].get("text", "")
+                    return self._parse_response(text)
+                logger.error(f"Claude REST error {response.status_code}: {response.text[:300]}")
+                return None
+
             response = await asyncio.to_thread(
                 self._client.messages.create,
                 model="claude-sonnet-4-20250514",
@@ -302,15 +417,21 @@ Respond ONLY with the JSON object, no other text."""
     def _parse_response(self, text: str) -> Optional[VLMAction]:
         """Parse VLM response text into VLMAction."""
         try:
-            # Extract JSON from response (handle markdown code blocks)
             text = text.strip()
             if text.startswith("```"):
-                # Remove markdown code block
                 lines = text.split("\n")
                 text = "\n".join(lines[1:-1]) if lines[-1].strip() == "```" else "\n".join(lines[1:])
                 text = text.strip()
-            
-            data = json.loads(text)
+
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError:
+                # Extract first balanced JSON object when wrapped in prose
+                start_idx = text.find("{")
+                end_idx = text.rfind("}")
+                if start_idx == -1 or end_idx <= start_idx:
+                    raise
+                data = json.loads(text[start_idx : end_idx + 1])
             
             # Validate and convert to VLMAction
             response = VLMResponse(**data)
