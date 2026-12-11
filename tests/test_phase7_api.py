@@ -163,6 +163,13 @@ class TestPhase7FastAPIEndpoints(unittest.TestCase):
 
     def test_rest_endpoints_end_to_end(self):
         with TestClient(self.app) as client:
+            # Root interactive web console
+            root = client.get("/")
+            self.assertEqual(root.status_code, 200)
+            self.assertIn("text/html", root.headers.get("content-type", ""))
+            self.assertIn("NEXORA Console", root.text)
+            self.assertNotIn(settings.session_token, root.text)
+
             # Health
             r = client.get("/health")
             self.assertEqual(r.status_code, 200)

@@ -1,0 +1,6 @@
+# Model weights are downloaded artifacts (icon_detect_v3/model.pt is
+# ~268 MB, exceeding GitHub's file-size limit) — never commit them.
+# See README "Optional Model Weights" for the download command.
+*.pt
+*.onnx
+*.bin

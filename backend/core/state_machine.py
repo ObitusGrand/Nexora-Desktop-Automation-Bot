@@ -44,6 +44,8 @@ class ActionType(str, Enum):
     """Types of actions the agent can perform."""
     CLICK = "click"
     TYPE = "type"
+    PRESS_KEY = "press_key"
+    HOTKEY = "hotkey"
     SCROLL = "scroll"
     OPEN_FOLDER = "open_folder"
     OPEN_APP = "open_app"
@@ -105,6 +107,7 @@ class PerceptionSnapshot:
     annotated_image: Optional[np.ndarray] = None
     timestamp: float = field(default_factory=time.time)
     capture_time_ms: float = 0.0
+    window_title: str = ""
 
 
 class StateMachine:
@@ -248,6 +251,8 @@ class StateMachine:
 
     async def _set_state(self, new_state: AgentState) -> None:
         """Update local state and emit state transition event."""
+        if self.state == new_state:
+            return
         self.state = new_state
         await self._emit_event("state", state=new_state.value, task=self.current_task)
 
@@ -302,9 +307,11 @@ class StateMachine:
                 action = await self._think(snapshot, task)
 
                 if action is None:
-                    logger.error("Failed to get action from VLM")
+                    err_detail = getattr(self._vlm_adapter, "last_error", None)
+                    msg = err_detail or "VLM failed to produce action"
+                    logger.error(f"Failed to get action from VLM: {msg}")
                     await self._set_state(AgentState.ERROR)
-                    return self._build_result("error", "VLM failed to produce action")
+                    return self._build_result("error", msg)
 
                 # Check completion
                 if action.action_type == ActionType.FINISH:
@@ -335,12 +342,12 @@ class StateMachine:
                         "reason": action.thought,
                     }
                     logger.info(f"Action requires confirmation: {confirm_payload}")
-                    await self._emit_event("confirm_required", **confirm_payload)
-                    await self._set_state(AgentState.PAUSED)
-
                     if self._confirmation_handler is None:
+                        await self._emit_event("confirm_required", **confirm_payload)
+                        await self._set_state(AgentState.PAUSED)
                         return self._build_result("confirm_required", action.thought)
 
+                    await self._set_state(AgentState.PAUSED)
                     approved = await self._confirmation_handler(confirm_payload)
                     if not approved or self._is_interrupted():
                         return self._build_result(
@@ -359,17 +366,53 @@ class StateMachine:
                 result.verification_details = details
 
                 self.history.append(result)
+                step_target_label = self._resolve_target_label(action, snapshot) or ""
+                step_parts = []
+                if action.target_id is not None:
+                    step_parts.append(
+                        f"[{action.target_id}]" + (f' "{step_target_label[:40]}"' if step_target_label else "")
+                    )
+                if action.value:
+                    step_parts.append(f'val="{str(action.value)[:60]}"')
+                step_desc = " ".join(step_parts)
+                step_details = f"{step_desc} | {details}" if step_desc else details
+                logger.info(
+                    f"Step {self.iteration} {action.action_type.value} {step_desc} -> "
+                    f"success={result.success} verified={verified} ({details}) | thought={action.thought}"
+                )
                 await self._emit_event(
                     "step_complete",
                     iteration=self.iteration,
                     action=action.action_type.value,
+                    target_id=action.target_id,
+                    target_label=step_target_label,
+                    value=action.value,
+                    thought=action.thought,
                     success=result.success,
                     verified=verified,
-                    details=details,
+                    details=step_details,
                 )
 
                 if not verified:
                     logger.warning(f"Verification failed for action: {action.action_type} ({details})")
+
+                # Break out early if the exact same action fails/makes no progress 3 times consecutively
+                if len(self.history) >= 3:
+                    last_three = self.history[-3:]
+                    same_sig = all(
+                        (
+                            r.action.action_type == last_three[0].action.action_type
+                            and r.action.target_id == last_three[0].action.target_id
+                            and r.action.value == last_three[0].action.value
+                            and (not r.success or not r.verification_passed)
+                        )
+                        for r in last_three
+                    )
+                    if same_sig:
+                        msg = f"Aborted repeated stalled action: {action.action_type.value} ({details})"
+                        logger.error(msg)
+                        await self._set_state(AgentState.ERROR)
+                        return self._build_result("error", msg)
 
                 await asyncio.sleep(0.1)
 
@@ -393,7 +436,21 @@ class StateMachine:
 
     async def _observe(self) -> PerceptionSnapshot:
         """Capture and process the current screen state using PerceptionPipeline."""
-        perc = await asyncio.to_thread(self._perception_pipeline.perceive)
+        perceive_fn = self._perception_pipeline.perceive
+        kwargs: Dict[str, Any] = {}
+        try:
+            sig = inspect.signature(perceive_fn)
+            if "include_icons" in sig.parameters:
+                provider = str(getattr(self._vlm_adapter, "provider", "") or "").lower()
+                omniparser = getattr(self._perception_pipeline, "omniparser", None)
+                use_gpu = bool(getattr(omniparser, "use_gpu", False))
+                # Text-only Groq cannot inspect screenshots and generic "icon" boxes add ~10s/frame on CPU
+                if provider == "groq" and not use_gpu:
+                    kwargs["include_icons"] = False
+        except Exception:
+            pass
+
+        perc = await asyncio.to_thread(perceive_fn, **kwargs)
         image = perc.image if perc.image is not None else np.zeros((1080, 1920, 3), dtype=np.uint8)
         return PerceptionSnapshot(
             image=image,
@@ -402,40 +459,65 @@ class StateMachine:
             fused_elements=perc.fused_elements,
             annotated_image=perc.annotated_image,
             capture_time_ms=perc.capture_time_ms,
+            window_title=getattr(perc, "window_title", "") or "",
         )
 
     async def _think(self, snapshot: PerceptionSnapshot, task: str) -> Optional[VLMAction]:
         """Send perception data to VLM and assess risk with Guardrails."""
         element_registry = []
         for i, elem in enumerate(snapshot.fused_elements, start=1):
-            bbox = elem["bbox"]
-            element_registry.append({
+            bbox = elem.get("bbox", [0, 0, 0, 0])
+            entry = {
                 "id": elem.get("som_id", i),
                 "type": elem.get("type", "unknown"),
                 "label": elem.get("label", ""),
                 "bbox": bbox,
                 "center": elem.get("center", [(bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2]),
                 "source": elem.get("source", "unknown"),
-            })
+            }
+            if "is_visible" in elem:
+                entry["is_visible"] = elem["is_visible"]
+            if "is_offscreen" in elem:
+                entry["is_offscreen"] = elem["is_offscreen"]
+            element_registry.append(entry)
 
         history_summary = [
             {
                 "action": r.action.action_type.value,
+                "thought": r.action.thought,
                 "target_id": r.action.target_id,
+                "target_label": (r.metadata or {}).get("target_label", ""),
                 "value": r.action.value,
                 "success": r.success,
                 "verification_passed": r.verification_passed,
+                "error": r.error or (r.verification_details if not r.verification_passed else ""),
             }
             for r in self.history
         ]
 
         try:
-            action = await self._vlm_adapter.get_action(
-                image=snapshot.annotated_image if snapshot.annotated_image is not None else snapshot.image,
-                elements=element_registry,
-                task=task,
-                history=history_summary,
-            )
+            vlm_context: Dict[str, Any] = {
+                "screen_size": f"{snapshot.image.shape[1]}x{snapshot.image.shape[0]}",
+            }
+            if snapshot.window_title:
+                vlm_context["window_title"] = snapshot.window_title
+
+            call_kwargs: Dict[str, Any] = {
+                "image": snapshot.annotated_image if snapshot.annotated_image is not None else snapshot.image,
+                "elements": element_registry,
+                "task": task,
+                "history": history_summary,
+            }
+            try:
+                sig = inspect.signature(self._vlm_adapter.get_action)
+                if "context" in sig.parameters or any(
+                    p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+                ):
+                    call_kwargs["context"] = vlm_context
+            except Exception:
+                pass
+
+            action = await self._vlm_adapter.get_action(**call_kwargs)
 
             if action is None:
                 logger.warning("VLM returned no action")
@@ -476,6 +558,7 @@ class StateMachine:
             decision = self._router.classify(routing_task, context={"task": self.current_task})
             logger.debug(f"Routing: {decision.channel.value} (confidence: {decision.confidence:.2f})")
 
+            action_meta: Dict[str, Any] = {}
             if action.action_type == ActionType.CLICK:
                 if action.target_id is None or action.target_id < 1 or action.target_id > len(snapshot.fused_elements):
                     return ExecutionResult(
@@ -486,6 +569,7 @@ class StateMachine:
                     )
 
                 elem = snapshot.fused_elements[action.target_id - 1]
+                action_meta["target_label"] = elem.get("label", "")
                 center = elem["center"]
                 await self._emit_event(
                     "xray_target",
@@ -518,6 +602,7 @@ class StateMachine:
                 if action.target_id is not None and 1 <= action.target_id <= len(snapshot.fused_elements):
                     elem = snapshot.fused_elements[action.target_id - 1]
                     target_label = elem.get("label", "")
+                    action_meta["target_label"] = target_label
                     center = elem["center"]
                     await self._emit_event(
                         "xray_target",
@@ -530,7 +615,11 @@ class StateMachine:
                     self._mouse.click_at(center[0], center[1])
                     await asyncio.sleep(0.05)
 
-                self._keyboard.type_text(action.value)
+                if action.target_id is not None:
+                    self._keyboard.type_text(action.value)
+                else:
+                    # Typing directly into an already-focused app (e.g. Calculator): preserve existing input
+                    self._keyboard.type_text(action.value, clear_field=False)
 
                 # Proactive shadow capture when typing into a labeled field
                 if target_label and self._shadow_pipeline is not None:
@@ -547,6 +636,16 @@ class StateMachine:
                                 source_field=prop.source_field,
                                 confidence=prop.confidence,
                             )
+
+            elif action.action_type == ActionType.PRESS_KEY:
+                key_name = (action.value or "enter").strip().lower()
+                self._keyboard.press_key(key_name)
+
+            elif action.action_type == ActionType.HOTKEY:
+                raw_keys = (action.value or "").strip().lower()
+                keys = [k.strip() for k in raw_keys.replace(",", "+").split("+") if k.strip()]
+                if keys:
+                    self._keyboard.hotkey(*keys)
 
             elif action.action_type == ActionType.FILL_FORM:
                 fill_summary = await self.execute_form_autofill(snapshot=snapshot)
@@ -587,10 +686,37 @@ class StateMachine:
 
             elif action.action_type == ActionType.NAVIGATE:
                 if action.value:
+                    def _norm_url(u: str) -> str:
+                        s = u.strip().rstrip("/").lower()
+                        for pref in ("https://www.", "http://www.", "https://", "http://", "www."):
+                            if s.startswith(pref):
+                                return s[len(pref):]
+                        return s
+
+                    norm_url = _norm_url(action.value)
+                    already_opened = any(
+                        r.success
+                        and r.action.action_type == ActionType.NAVIGATE
+                        and r.action.value
+                        and _norm_url(r.action.value) == norm_url
+                        for r in self.history
+                    )
+                    if already_opened:
+                        msg = f"Already opened {action.value}; interact with the open page or finish"
+                        logger.warning(msg)
+                        return ExecutionResult(
+                            success=False,
+                            action=action,
+                            error=msg,
+                            duration_ms=(time.perf_counter() - start_time) * 1000,
+                        )
+                    nav_ok = False
                     if self._browser_ghost and self._browser_ghost._connected:
-                        await self._browser_ghost.navigate(action.value)
-                    else:
-                        self._os_commands.open_url(action.value)
+                        nav_ok = await self._browser_ghost.navigate(action.value)
+                    if not nav_ok:
+                        nav_ok = bool(self._os_commands.open_url(action.value))
+                    if not nav_ok:
+                        raise RuntimeError(f"Failed to open URL: {action.value}")
 
             elif action.action_type == ActionType.WAIT:
                 wait_time = float(action.value) if action.value else 1.0
@@ -601,6 +727,7 @@ class StateMachine:
                 success=True,
                 action=action,
                 duration_ms=duration_ms,
+                metadata=action_meta,
             )
 
         except Exception as e:
@@ -766,7 +893,12 @@ class StateMachine:
         if result is not None and not result.success:
             return False, result.error or "Execution failed"
 
-        if action.action_type in {ActionType.WAIT, ActionType.OPEN_FOLDER, ActionType.OPEN_APP, ActionType.NAVIGATE, ActionType.FILL_FORM}:
+        if action.action_type in {ActionType.OPEN_FOLDER, ActionType.OPEN_APP, ActionType.NAVIGATE}:
+            # Allow newly launched OS windows / browser tabs time to appear and gain focus before next OBSERVE
+            await asyncio.sleep(1.2)
+            return True, f"{action.action_type.value} succeeded"
+
+        if action.action_type in {ActionType.WAIT, ActionType.FILL_FORM, ActionType.PRESS_KEY, ActionType.HOTKEY}:
             return True, f"{action.action_type.value} succeeded"
 
         await asyncio.sleep(0.25)

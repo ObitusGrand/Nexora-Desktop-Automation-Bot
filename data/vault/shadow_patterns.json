@@ -1,0 +1,13 @@
+[
+  {
+    "pattern_id": "pattern_address_1796916731770",
+    "key": "address",
+    "value": "https://www.youtube.com",
+    "source": "agent_fill",
+    "timestamp": 1796916731.7709527,
+    "confidence": 0.85,
+    "times_seen": 2,
+    "last_seen": 1796916731.7709582,
+    "context": {}
+  }
+]

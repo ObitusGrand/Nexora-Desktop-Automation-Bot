@@ -1,0 +1,341 @@
+2026-12-10 15:10:56.491 | INFO     | backend.main:lifespan:330 - Starting NEXORA daemon...
+2026-12-10 15:10:56.492 | WARNING  | backend.main:lifespan:336 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 15:11:00.007 | INFO     | backend.main:lifespan:342 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 15:11:00.007 | INFO     | backend.main:lifespan:343 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 15:12:29.306 | INFO     | backend.main:lifespan:347 - Shutting down NEXORA daemon...
+2026-12-10 15:12:29.359 | INFO     | backend.main:lifespan:351 - NEXORA daemon stopped
+2026-12-10 17:19:12.098 | INFO     | backend.main:lifespan:330 - Starting NEXORA daemon...
+2026-12-10 17:19:12.100 | WARNING  | backend.main:lifespan:336 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 17:19:16.646 | INFO     | backend.main:lifespan:342 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 17:19:16.646 | INFO     | backend.main:lifespan:343 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 17:19:58.710 | INFO     | backend.main:lifespan:347 - Shutting down NEXORA daemon...
+2026-12-10 17:19:58.762 | INFO     | backend.main:lifespan:351 - NEXORA daemon stopped
+2026-12-10 17:27:38.529 | INFO     | backend.main:lifespan:330 - Starting NEXORA daemon...
+2026-12-10 17:27:38.530 | WARNING  | backend.main:lifespan:336 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 17:27:39.833 | INFO     | backend.main:lifespan:342 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 17:27:39.834 | INFO     | backend.main:lifespan:343 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 17:28:49.637 | INFO     | backend.main:lifespan:347 - Shutting down NEXORA daemon...
+2026-12-10 17:28:49.689 | INFO     | backend.main:lifespan:351 - NEXORA daemon stopped
+2026-12-10 17:30:37.593 | INFO     | backend.main:lifespan:332 - Starting NEXORA daemon...
+2026-12-10 17:30:37.594 | WARNING  | backend.main:lifespan:338 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 17:30:38.956 | INFO     | backend.main:lifespan:344 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 17:30:38.956 | INFO     | backend.main:lifespan:345 - Web console: http://127.0.0.1:8765/
+2026-12-10 17:30:38.957 | INFO     | backend.main:lifespan:346 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 17:30:38.957 | INFO     | backend.main:lifespan:347 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 17:36:21.631 | INFO     | backend.main:lifespan:332 - Starting NEXORA daemon...
+2026-12-10 17:36:21.632 | WARNING  | backend.main:lifespan:338 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 17:36:21.642 | INFO     | backend.main:lifespan:344 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 17:36:21.643 | INFO     | backend.main:lifespan:345 - Web console: http://127.0.0.1:8765/
+2026-12-10 17:36:21.643 | INFO     | backend.main:lifespan:346 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 17:36:21.643 | INFO     | backend.main:lifespan:347 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 17:36:21.742 | INFO     | backend.main:lifespan:351 - Shutting down NEXORA daemon...
+2026-12-10 17:36:21.793 | INFO     | backend.main:lifespan:355 - NEXORA daemon stopped
+2026-12-10 17:36:21.805 | INFO     | backend.main:lifespan:332 - Starting NEXORA daemon...
+2026-12-10 17:36:21.806 | WARNING  | backend.main:lifespan:338 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 17:36:21.815 | INFO     | backend.main:lifespan:344 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 17:36:21.815 | INFO     | backend.main:lifespan:345 - Web console: http://127.0.0.1:8765/
+2026-12-10 17:36:21.815 | INFO     | backend.main:lifespan:346 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 17:36:21.815 | INFO     | backend.main:lifespan:347 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 17:36:21.818 | INFO     | backend.main:connect:90 - Client connected: e0c029a423abc765 (total: 1)
+2026-12-10 17:36:22.405 | INFO     | backend.main:disconnect:95 - Client disconnected: e0c029a423abc765 (total: 0)
+2026-12-10 17:36:22.406 | INFO     | backend.main:lifespan:351 - Shutting down NEXORA daemon...
+2026-12-10 17:36:22.458 | INFO     | backend.main:lifespan:355 - NEXORA daemon stopped
+2026-12-10 20:17:42.253 | INFO     | backend.main:lifespan:332 - Starting NEXORA daemon...
+2026-12-10 20:17:42.254 | WARNING  | backend.main:lifespan:338 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:17:49.887 | INFO     | backend.main:lifespan:344 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:17:49.889 | INFO     | backend.main:lifespan:345 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:17:49.890 | INFO     | backend.main:lifespan:346 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:17:49.892 | INFO     | backend.main:lifespan:347 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:31:33.872 | INFO     | backend.main:lifespan:351 - Shutting down NEXORA daemon...
+2026-12-10 20:31:33.925 | INFO     | backend.main:lifespan:355 - NEXORA daemon stopped
+2026-12-10 20:46:08.840 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:46:08.841 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:46:08.841 | WARNING  | backend.main:lifespan:368 - Startup issue: CONFIG: Groq provider selected but GROQ_API_KEY not set
+2026-12-10 20:46:08.854 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:46:08.854 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:46:08.854 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:46:08.854 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:46:08.854 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:46:08.865 | INFO     | backend.main:connect:91 - Client connected: bb74ed10c8f50ed1 (total: 1)
+2026-12-10 20:46:08.867 | INFO     | backend.main:disconnect:96 - Client disconnected: bb74ed10c8f50ed1 (total: 0)
+2026-12-10 20:46:09.316 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:46:09.368 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:46:09.381 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:46:09.382 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:46:09.382 | WARNING  | backend.main:lifespan:368 - Startup issue: CONFIG: Groq provider selected but GROQ_API_KEY not set
+2026-12-10 20:46:09.394 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:46:09.394 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:46:09.395 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:46:09.395 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:46:09.395 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:46:09.541 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:46:09.592 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:46:09.816 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:46:09.816 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:46:09.817 | WARNING  | backend.main:lifespan:368 - Startup issue: CONFIG: Groq provider selected but GROQ_API_KEY not set
+2026-12-10 20:46:09.826 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:46:09.826 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:46:09.826 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:46:09.826 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:46:09.826 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:46:09.828 | INFO     | backend.main:connect:91 - Client connected: 7296afd44288535b (total: 1)
+2026-12-10 20:46:10.190 | INFO     | backend.main:disconnect:96 - Client disconnected: 7296afd44288535b (total: 0)
+2026-12-10 20:46:10.192 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:46:10.243 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:49:57.126 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:49:57.127 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:49:57.127 | WARNING  | backend.main:lifespan:368 - Startup issue: CONFIG: Groq provider selected but GROQ_API_KEY not set
+2026-12-10 20:49:57.138 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:49:57.138 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:49:57.138 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:49:57.138 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:49:57.138 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:49:57.142 | INFO     | backend.main:connect:91 - Client connected: d1db5b20fb98e8a4 (total: 1)
+2026-12-10 20:49:57.509 | INFO     | backend.main:disconnect:96 - Client disconnected: d1db5b20fb98e8a4 (total: 0)
+2026-12-10 20:49:57.510 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:49:57.561 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:51:24.796 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:51:24.798 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:51:24.799 | WARNING  | backend.main:lifespan:368 - Startup issue: CONFIG: Groq provider selected but GROQ_API_KEY not set
+2026-12-10 20:51:24.809 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:51:24.809 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:51:24.809 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:51:24.809 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:51:24.809 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:51:24.817 | INFO     | backend.main:connect:91 - Client connected: b3b19c39aae68902 (total: 1)
+2026-12-10 20:51:24.818 | INFO     | backend.main:disconnect:96 - Client disconnected: b3b19c39aae68902 (total: 0)
+2026-12-10 20:51:24.951 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:51:25.003 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:51:25.014 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:51:25.015 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:51:25.015 | WARNING  | backend.main:lifespan:368 - Startup issue: CONFIG: Groq provider selected but GROQ_API_KEY not set
+2026-12-10 20:51:25.024 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:51:25.025 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:51:25.025 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:51:25.025 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:51:25.025 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:51:25.117 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:51:25.168 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:51:25.178 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:51:25.179 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:51:25.179 | WARNING  | backend.main:lifespan:368 - Startup issue: CONFIG: Groq provider selected but GROQ_API_KEY not set
+2026-12-10 20:51:25.191 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:51:25.191 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:51:25.191 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:51:25.191 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:51:25.191 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:51:25.192 | INFO     | backend.main:connect:91 - Client connected: 74aeda332d4ba322 (total: 1)
+2026-12-10 20:51:25.551 | INFO     | backend.main:disconnect:96 - Client disconnected: 74aeda332d4ba322 (total: 0)
+2026-12-10 20:51:25.552 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:51:25.603 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:53:29.870 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:53:29.871 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:53:29.871 | WARNING  | backend.main:lifespan:368 - Startup issue: CONFIG: Groq provider selected but GROQ_API_KEY not set
+2026-12-10 20:53:29.881 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:53:29.881 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:53:29.881 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:53:29.881 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:53:29.881 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:53:29.885 | INFO     | backend.main:connect:91 - Client connected: 8c6784a2d56962aa (total: 1)
+2026-12-10 20:53:30.245 | INFO     | backend.main:disconnect:96 - Client disconnected: 8c6784a2d56962aa (total: 0)
+2026-12-10 20:53:30.246 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:53:30.297 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:55:01.922 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:55:01.923 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:55:01.932 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:55:01.932 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:55:01.932 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:55:01.933 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:55:01.933 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:55:02.011 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:55:02.062 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:55:02.071 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:55:02.072 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:55:02.080 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:55:02.080 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:55:02.081 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:55:02.081 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:55:02.081 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:55:02.083 | INFO     | backend.main:connect:91 - Client connected: c683bc89ed120399 (total: 1)
+2026-12-10 20:55:02.442 | INFO     | backend.main:disconnect:96 - Client disconnected: c683bc89ed120399 (total: 0)
+2026-12-10 20:55:02.443 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:55:02.494 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:55:15.908 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:55:15.909 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:55:15.918 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:55:15.918 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:55:15.919 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:55:15.919 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:55:15.919 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:55:15.995 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:55:16.047 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:55:16.054 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:55:16.055 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:55:16.063 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:55:16.063 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:55:16.063 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:55:16.063 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:55:16.064 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:55:16.066 | INFO     | backend.main:connect:91 - Client connected: cfa349765fbedd54 (total: 1)
+2026-12-10 20:55:16.425 | INFO     | backend.main:disconnect:96 - Client disconnected: cfa349765fbedd54 (total: 0)
+2026-12-10 20:55:16.426 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:55:16.479 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:55:39.742 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:55:39.743 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:55:39.752 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:55:39.752 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:55:39.752 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:55:39.752 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:55:39.753 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:55:39.761 | INFO     | backend.main:connect:91 - Client connected: 1628909c82e41f58 (total: 1)
+2026-12-10 20:55:39.762 | INFO     | backend.main:disconnect:96 - Client disconnected: 1628909c82e41f58 (total: 0)
+2026-12-10 20:55:39.882 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:55:39.934 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:55:39.944 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:55:39.945 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:55:39.954 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:55:39.954 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:55:39.954 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:55:39.954 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:55:39.954 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:55:40.038 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:55:40.090 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:55:40.099 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:55:40.099 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:55:40.108 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:55:40.108 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:55:40.108 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:55:40.108 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:55:40.108 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:55:40.109 | INFO     | backend.main:connect:91 - Client connected: 13754c8c728ca9e6 (total: 1)
+2026-12-10 20:55:40.469 | INFO     | backend.main:disconnect:96 - Client disconnected: 13754c8c728ca9e6 (total: 0)
+2026-12-10 20:55:40.469 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 20:55:40.522 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 20:57:59.185 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 20:57:59.186 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 20:58:00.405 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 20:58:00.405 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 20:58:00.405 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 20:58:00.406 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 20:58:00.406 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 20:58:05.843 | INFO     | backend.main:connect:91 - Client connected: 89ccea48700ba048 (total: 1)
+2026-12-10 20:58:05.857 | WARNING  | backend.main:websocket_agent:1111 - Unknown message type: auth
+2026-12-10 21:00:47.054 | INFO     | backend.main:connect:91 - Client connected: a9ed92462876dd66 (total: 2)
+2026-12-10 21:00:47.055 | WARNING  | backend.main:websocket_agent:1111 - Unknown message type: auth
+2026-12-10 21:00:47.106 | ERROR    | backend.main:broadcast:117 - Broadcast failed for 89ccea48700ba048: 
+2026-12-10 21:00:47.107 | INFO     | backend.main:disconnect:96 - Client disconnected: 89ccea48700ba048 (total: 1)
+2026-12-10 21:01:28.262 | INFO     | backend.main:connect:91 - Client connected: 1d51d24a865321df (total: 2)
+2026-12-10 21:01:28.263 | WARNING  | backend.main:websocket_agent:1111 - Unknown message type: auth
+2026-12-10 21:01:51.436 | ERROR    | backend.main:broadcast:117 - Broadcast failed for a9ed92462876dd66: 
+2026-12-10 21:01:51.437 | INFO     | backend.main:disconnect:96 - Client disconnected: a9ed92462876dd66 (total: 1)
+2026-12-10 21:02:23.541 | INFO     | backend.main:disconnect:96 - Client disconnected: 1d51d24a865321df (total: 0)
+2026-12-10 21:03:05.463 | INFO     | backend.main:connect:91 - Client connected: 1930c577769c8fe6 (total: 1)
+2026-12-10 21:03:05.473 | WARNING  | backend.main:websocket_agent:1111 - Unknown message type: auth
+2026-12-10 21:11:57.046 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:11:57.047 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:11:57.057 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:11:57.057 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:11:57.057 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:11:57.057 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:11:57.057 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:11:57.066 | INFO     | backend.main:connect:91 - Client connected: c2bd4924d9053788 (total: 1)
+2026-12-10 21:11:57.068 | INFO     | backend.main:disconnect:96 - Client disconnected: c2bd4924d9053788 (total: 0)
+2026-12-10 21:11:57.190 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:11:57.242 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:11:57.252 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:11:57.252 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:11:57.261 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:11:57.262 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:11:57.262 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:11:57.262 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:11:57.262 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:11:57.343 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:11:57.395 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:11:57.405 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:11:57.406 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:11:57.415 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:11:57.415 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:11:57.415 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:11:57.415 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:11:57.415 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:11:57.417 | INFO     | backend.main:connect:91 - Client connected: 85a9b066f7d17d7d (total: 1)
+2026-12-10 21:11:57.778 | INFO     | backend.main:disconnect:96 - Client disconnected: 85a9b066f7d17d7d (total: 0)
+2026-12-10 21:11:57.778 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:11:57.830 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:16:40.495 | INFO     | backend.main:disconnect:96 - Client disconnected: 1930c577769c8fe6 (total: 0)
+2026-12-10 21:17:04.777 | INFO     | backend.main:disconnect:96 - Client disconnected: 89ccea48700ba048 (total: 0)
+2026-12-10 21:17:04.992 | INFO     | backend.main:disconnect:96 - Client disconnected: a9ed92462876dd66 (total: 0)
+2026-12-10 21:22:27.839 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:22:27.840 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:22:29.096 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:22:29.097 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:22:29.097 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:22:29.097 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:22:29.097 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:22:35.003 | INFO     | backend.main:connect:91 - Client connected: 5ad2e689e69fc64c (total: 1)
+2026-12-10 21:22:35.036 | WARNING  | backend.main:websocket_agent:1111 - Unknown message type: auth
+2026-12-10 21:47:38.265 | INFO     | backend.main:disconnect:96 - Client disconnected: 5ad2e689e69fc64c (total: 0)
+2026-12-10 21:50:50.857 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:50:50.911 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:53:07.288 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:53:07.290 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:53:07.300 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:53:07.300 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:53:07.300 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:53:07.300 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:53:07.300 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:53:07.308 | INFO     | backend.main:connect:91 - Client connected: 3cd3b5711ae2ee38 (total: 1)
+2026-12-10 21:53:07.310 | INFO     | backend.main:disconnect:96 - Client disconnected: 3cd3b5711ae2ee38 (total: 0)
+2026-12-10 21:53:07.483 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:53:07.536 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:53:07.547 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:53:07.547 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:53:07.557 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:53:07.558 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:53:07.558 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:53:07.558 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:53:07.558 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:53:07.648 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:53:07.700 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:53:07.710 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:53:07.710 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:53:07.719 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:53:07.719 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:53:07.719 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:53:07.719 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:53:07.719 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:53:07.721 | INFO     | backend.main:connect:91 - Client connected: cb233ddb456945a6 (total: 1)
+2026-12-10 21:53:08.082 | INFO     | backend.main:disconnect:96 - Client disconnected: cb233ddb456945a6 (total: 0)
+2026-12-10 21:53:08.083 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:53:08.134 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:53:48.012 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:53:48.013 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:53:48.024 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:53:48.024 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:53:48.024 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:53:48.024 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:53:48.024 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:53:48.031 | INFO     | backend.main:connect:91 - Client connected: b4a3a5cf5e12ab30 (total: 1)
+2026-12-10 21:53:48.034 | INFO     | backend.main:disconnect:96 - Client disconnected: b4a3a5cf5e12ab30 (total: 0)
+2026-12-10 21:53:48.160 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:53:48.212 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:53:48.223 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:53:48.223 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:53:48.234 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:53:48.234 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:53:48.234 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:53:48.235 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:53:48.235 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:53:48.324 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:53:48.376 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped
+2026-12-10 21:53:48.387 | INFO     | backend.main:lifespan:362 - Starting NEXORA daemon...
+2026-12-10 21:53:48.387 | WARNING  | backend.main:lifespan:368 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-10 21:53:48.397 | INFO     | backend.main:lifespan:374 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-10 21:53:48.397 | INFO     | backend.main:lifespan:375 - Web console: http://127.0.0.1:8765/
+2026-12-10 21:53:48.397 | INFO     | backend.main:lifespan:376 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-10 21:53:48.397 | INFO     | backend.main:lifespan:377 - API docs:    http://127.0.0.1:8765/docs
+2026-12-10 21:53:48.397 | INFO     | backend.main:lifespan:378 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-10 21:53:48.399 | INFO     | backend.main:connect:91 - Client connected: f46fdc9fc7647048 (total: 1)
+2026-12-10 21:53:48.759 | INFO     | backend.main:disconnect:96 - Client disconnected: f46fdc9fc7647048 (total: 0)
+2026-12-10 21:53:48.760 | INFO     | backend.main:lifespan:382 - Shutting down NEXORA daemon...
+2026-12-10 21:53:48.812 | INFO     | backend.main:lifespan:386 - NEXORA daemon stopped

@@ -142,7 +142,14 @@ Key settings in `backend/config.py` accept either `NEXORA_*` prefixes or unprefi
 
 ### 3. Optional Model Weights
 
-Place OmniParser YOLO icon detection weights at `weights/icon_detect.pt` (configured via `OMNIPARSER_ICON_DET_MODEL`). If absent, `OmniParserEngine` skips icon detection and relies on UIA + OCR.
+Place the OmniParser **`icon_detect_v3`** weights (MIT-licensed YOLOv9-E TorchScript detector from [`microsoft/OmniParser-v2.0`](https://huggingface.co/microsoft/OmniParser-v2.0)) at `weights/icon_detect_v3/model.pt` (configured via `OMNIPARSER_ICON_DET_MODEL`):
+
+```powershell
+New-Item -ItemType Directory -Force weights\icon_detect_v3
+curl.exe -L -o weights\icon_detect_v3\model.pt https://huggingface.co/microsoft/OmniParser-v2.0/resolve/main/icon_detect_v3/model.pt
+```
+
+`OmniParserEngine` auto-detects the TorchScript `icon_detect_v3` backend from the path (inference needs only `torch`/`torchvision`); a legacy Ultralytics `weights/icon_detect.pt` checkpoint is also still supported. If the weights are absent, `OmniParserEngine` skips icon detection and relies on UIA + OCR.
 
 ### 4. Start the Daemon
 

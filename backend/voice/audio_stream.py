@@ -63,6 +63,7 @@ class AudioStream:
         # Audio callback state
         self._input_queue: Optional[queue.Queue] = None
         self._output_queue: Optional[queue.Queue] = None
+        self._out_buffer: np.ndarray = np.zeros(0, dtype=self.dtype)
         self._running = False
         self._stream = None
         self._input_ref = None  # Weak reference for callback
@@ -89,27 +90,38 @@ class AudioStream:
                 pass
     
     def _output_callback(self, outdata: np.ndarray, frames: int, time_info, status):
-        """Callback for audio output stream."""
+        """Callback for audio output stream (buffers arbitrarily sized chunks cleanly)."""
+        flat_out = outdata.reshape(-1)
         if self._output_queue is not None:
-            try:
-                data = self._output_queue.get_nowait()
-                if isinstance(data, bytes):
-                    arr = np.frombuffer(data, dtype=np.float32)
-                    if self.dtype == np.int16:
-                        arr = np.clip(arr * 32767.0, -32768, 32767).astype(np.int16)
-                else:
-                    arr = np.asarray(data, dtype=self.dtype).reshape(-1)
-                flat_out = outdata.reshape(-1)
-                n = min(len(arr), len(flat_out))
-                flat_out[:n] = arr[:n]
-                if n < len(flat_out):
-                    flat_out[n:] = 0
-            except queue.Empty:
-                outdata.fill(0)
-            except Exception:
-                outdata.fill(0)
-        else:
-            outdata.fill(0)
+            while len(self._out_buffer) < frames:
+                try:
+                    data = self._output_queue.get_nowait()
+                except queue.Empty:
+                    break
+                except Exception:
+                    break
+                try:
+                    if isinstance(data, bytes):
+                        arr = np.frombuffer(data, dtype=np.float32)
+                        if self.dtype == np.int16:
+                            arr = np.clip(arr * 32767.0, -32768, 32767).astype(np.int16)
+                    else:
+                        arr = np.asarray(data, dtype=self.dtype).reshape(-1)
+                    if len(arr) > 0:
+                        self._out_buffer = np.concatenate((self._out_buffer, arr))
+                except Exception:
+                    pass
+
+        n = min(len(self._out_buffer), len(flat_out))
+        if n > 0:
+            flat_out[:n] = self._out_buffer[:n]
+            self._out_buffer = self._out_buffer[n:]
+        if n < len(flat_out):
+            flat_out[n:] = 0
+
+    def clear_output_buffer(self) -> None:
+        """Flush buffered output samples immediately for barge-in."""
+        self._out_buffer = np.zeros(0, dtype=self.dtype)
 
     async def start(self, input_queue: queue.Queue, output_queue: queue.Queue) -> None:
         """

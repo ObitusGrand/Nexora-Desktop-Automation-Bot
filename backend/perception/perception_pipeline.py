@@ -12,7 +12,9 @@ Complete perception pipeline integrating:
 Target: <1000ms full perception cycle.
 """
 
+import ctypes
 import logging
+import sys
 import time
 from typing import Optional, List, Dict, Any
 from dataclasses import dataclass, field
@@ -26,6 +28,25 @@ from backend.perception.som_annotator import SoMAnnotator
 from backend.perception.fusion import fuse_perceptions
 
 logger = logging.getLogger(__name__)
+
+
+def get_foreground_window_title() -> str:
+    """Return the active foreground window title on Windows (<1ms), or empty string."""
+    if sys.platform != "win32":
+        return ""
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return ""
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length <= 0:
+            return ""
+        buf = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buf, length + 1)
+        return buf.value.strip()
+    except Exception:
+        return ""
 
 
 @dataclass
@@ -43,6 +64,7 @@ class PerceptionResult:
     fusion_time_ms: float = 0.0
     total_time_ms: float = 0.0
     monitor_info: Optional[Dict[str, Any]] = None
+    window_title: str = ""
 
 
 class PerceptionPipeline:
@@ -64,10 +86,11 @@ class PerceptionPipeline:
         use_uia: bool = True,
         use_vlm: bool = False,
         monitor_index: int = 1,
-        icon_model_path: str = "weights/icon_detect.pt",
+        icon_model_path: str = "weights/icon_detect_v3/model.pt",
         ocr_lang: str = "en",
         vlm_provider: str = "gemini",
         vlm_api_key: Optional[str] = None,
+        use_gpu: bool = False,
     ):
         """
         Initialize the perception pipeline.
@@ -97,7 +120,7 @@ class PerceptionPipeline:
             self.omniparser = OmniParserEngine(
                 icon_model_path=icon_model_path,
                 ocr_lang=ocr_lang,
-                use_gpu=False,
+                use_gpu=use_gpu,
             )
         
         self.som_annotator = SoMAnnotator()
@@ -119,6 +142,7 @@ class PerceptionPipeline:
         self,
         prompt: Optional[str] = None,
         region: Optional[tuple] = None,
+        include_icons: bool = True,
     ) -> PerceptionResult:
         """
         Run a full perception cycle.
@@ -126,12 +150,13 @@ class PerceptionPipeline:
         Args:
             prompt: Optional VLM prompt for analysis
             region: Optional capture region (left, top, width, height)
+            include_icons: Whether to run YOLO/TorchScript icon detection
         
         Returns:
             PerceptionResult with all perception data
         """
         start_time = time.perf_counter()
-        result = PerceptionResult(image=None)
+        result = PerceptionResult(image=None, window_title=get_foreground_window_title())
         
         try:
             # 1. Screen capture
@@ -180,7 +205,7 @@ class PerceptionPipeline:
             if self.use_vision and self.omniparser:
                 vision_start = time.perf_counter()
                 try:
-                    vision_elements = self.omniparser.parse(result.image)
+                    vision_elements = self.omniparser.parse(result.image, include_icons=include_icons)
                 except Exception as e:
                     logger.warning(f"Vision parsing failed: {e}")
                 result.vision_time_ms = (time.perf_counter() - vision_start) * 1000

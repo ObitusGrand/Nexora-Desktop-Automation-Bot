@@ -67,7 +67,11 @@ class NexoraOrchestrator:
         "complete this form",
     )
 
-    COMPOUND_MARKERS = (" then ", " and then ", ", then ", " after ", ";")
+    COMPOUND_MARKERS = (" then ", " and then ", ", then ", " after ", ";", " next ", " followed by ", " -> ")
+    CHAINED_VERB_RE = re.compile(
+        r"(?:,|\band\b|&)\s*(?:open|launch|start|run|close|input|type|write|enter|press|click|tap|select|scroll|navigate|go|search|find|fill|copy|paste|calculate|compute|wait|submit|save|send|check|clear)\b",
+        re.IGNORECASE,
+    )
 
     def __init__(
         self,
@@ -113,11 +117,13 @@ class NexoraOrchestrator:
                 icon_model_path=settings.omniparser_icon_det_model,
                 ocr_lang=settings.paddle_ocr_lang,
                 vlm_provider=settings.vlm_provider,
+                use_gpu=settings.cuda_available,
             )
 
         # VLM adapter configured from settings
         self.vlm_adapter = vlm_adapter or VLMAdapter(
             provider=settings.vlm_provider,
+            groq_model=settings.groq_model,
             ollama_base_url=settings.ollama_base_url,
             ollama_model=settings.ollama_vlm_model,
         )
@@ -209,7 +215,7 @@ class NexoraOrchestrator:
             vector_store=self.vector_store,
             shadow_pipeline=self.shadow_pipeline,
             interrupt_bus=self.interrupt_bus,
-            on_event=self._emit_event_sync_or_async,
+            on_event=self._emit_event,
             confirmation_handler=self._handle_confirmation_request,
         )
 
@@ -430,9 +436,163 @@ class NexoraOrchestrator:
         lower = command.lower().strip()
         return any(pat in lower for pat in self.FORM_AUTOFILL_PATTERNS)
 
+    CHAIN_SPLIT_RE = re.compile(
+        r"\s*(?:;|->|,\s*then\s+|\s+and\s+then\s+|\s+then\s+|\s+followed\s+by\s+|\s+next\s+"
+        r"|(?:,|\band\b|&)\s+(?=(?:open|launch|start|run|input|type|write|enter|press|hit|wait|sleep|go\s+to|navigate|visit)\b))\s*",
+        re.IGNORECASE,
+    )
+
     def _is_pure_direct_os_command(self, command: str) -> bool:
         lower = command.lower().strip()
-        return not any(marker in lower for marker in self.COMPOUND_MARKERS)
+        if any(marker in lower for marker in self.COMPOUND_MARKERS):
+            return False
+        if self.CHAINED_VERB_RE.search(lower):
+            return False
+        return True
+
+    def _try_parse_deterministic_chain(self, command: str) -> Optional[List[Dict[str, Any]]]:
+        """
+        Parse simple chained OS/URL/keyboard commands into deterministic steps
+        so they execute with 0 LLM tokens. Returns None if any clause needs visual UI.
+        """
+        if self._is_pure_direct_os_command(command):
+            return None
+
+        raw_clauses = [c.strip() for c in self.CHAIN_SPLIT_RE.split(command.strip()) if c and c.strip()]
+        if len(raw_clauses) < 2:
+            return None
+
+        steps: List[Dict[str, Any]] = []
+        app_patterns = ExecutionRouter.APP_PATTERNS
+        folder_patterns = ExecutionRouter.FOLDER_PATTERNS
+        site_patterns = ExecutionRouter.SITE_PATTERNS
+
+        for clause in raw_clauses:
+            low = clause.lower().strip()
+            # Strip trailing tab/browser modifiers like "in new tab" / "in a new tab" / "in browser"
+            low_clean = re.sub(r"\s+in\s+(?:a\s+)?(?:new\s+tab|the\s+browser|browser|chrome|edge|firefox)$", "", low).strip()
+
+            # Wait / sleep
+            m_wait = re.match(r"^(?:wait|sleep)\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds?)?$", low)
+            if m_wait:
+                steps.append({"action": "wait", "value": min(10.0, float(m_wait.group(1)))})
+                continue
+
+            # Press single key
+            m_key = re.match(
+                r"^(?:press|hit)\s+(?:the\s+)?(enter|return|tab|escape|esc|backspace|space|delete|up|down|left|right)(?:\s+key)?$",
+                low,
+            )
+            if m_key:
+                k = m_key.group(1)
+                k = {"return": "enter", "esc": "escape"}.get(k, k)
+                steps.append({"action": "press_key", "value": k})
+                continue
+
+            # Open URL
+            clause_clean = re.sub(r"\s+in\s+(?:a\s+)?(?:new\s+tab|the\s+browser|browser|chrome|edge|firefox)$", "", clause.strip(), flags=re.IGNORECASE).strip()
+            m_url = re.match(
+                r"^(?:please\s+)?(?:open|go\s+to|navigate\s+to|visit)\s+(https?://\S+|www\.\S+|\S+\.(?:com|org|net|io|edu|gov|dev|ai|co|in|uk|app|xyz)(?:/\S*)?)$",
+                clause_clean,
+                re.IGNORECASE,
+            )
+            if m_url:
+                steps.append({"action": "open_url", "value": m_url.group(1)})
+                continue
+
+            # Open folder / site / app
+            m_open = re.match(r"^(?:please\s+)?(?:open|launch|start|run|show)\s+(?:my\s+|the\s+)?(.+?)(?:\s+app|\s+application|\s+folder|\s+website|\s+site)?$", low_clean)
+            if m_open:
+                target = m_open.group(1).strip()
+                if target in folder_patterns:
+                    steps.append({"action": "open_folder", "value": folder_patterns[target]})
+                    continue
+                if target in site_patterns:
+                    steps.append({"action": "open_url", "value": site_patterns[target]})
+                    continue
+                if target in app_patterns:
+                    steps.append({"action": "open_app", "value": app_patterns[target]})
+                    continue
+                return None
+
+            # Type / input directly into currently active app (skip if targeting a specific UI field)
+            m_type = re.match(r"^(?:input|type|write|enter)\s+(.+)$", clause.strip(), re.IGNORECASE)
+            if m_type:
+                if re.search(r"\b(?:in|into|on)\s+(?:the\s+)?[\w\s]{1,25}\b(?:field|box|input|bar|area)\b", low):
+                    return None
+                val = m_type.group(1).strip()
+                if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
+                    val = val[1:-1]
+                steps.append({"action": "type", "value": val})
+                continue
+
+            # Unknown / visual clause -> let StateMachine + VLM handle the full command
+            return None
+
+        return steps
+
+    async def _execute_deterministic_chain(self, task_id: str, command: str, steps: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Execute a validated deterministic multi-step chain with 0 LLM calls."""
+        await self.interrupt_bus.set_state(BusAgentState.ACTING)
+        executed: List[Dict[str, Any]] = []
+        total = len(steps)
+
+        for idx, step in enumerate(steps):
+            if self.interrupt_bus.is_halted:
+                return {"task_id": task_id, "status": "interrupted", "command": command, "details": executed}
+
+            act = step["action"]
+            val = step["value"]
+            assessment = self.guardrails.assess_action(action_type=act, value=str(val))
+            if assessment.level == RiskLevel.BLOCKED:
+                return {"task_id": task_id, "status": "blocked", "command": command, "message": assessment.reason}
+
+            ok = True
+            if act == "open_app":
+                ok = bool(self.os_commands.launch_app(val))
+            elif act == "open_folder":
+                ok = bool(self.os_commands.open_folder(val))
+            elif act == "open_url":
+                ok = bool(self.os_commands.open_url(val))
+            elif act == "type":
+                self.keyboard.type_text(str(val), clear_field=False)
+            elif act == "press_key":
+                self.keyboard.press_key(str(val))
+            elif act == "wait":
+                await asyncio.sleep(float(val))
+
+            executed.append({"step": idx + 1, "action": act, "value": val, "success": ok})
+            await self._emit_event({
+                "type": "step_complete",
+                "iteration": idx + 1,
+                "action": act,
+                "success": ok,
+                "verified": ok,
+                "details": f"direct_chain: {act}({val})",
+            })
+            if not ok:
+                return {
+                    "task_id": task_id,
+                    "status": "error",
+                    "command": command,
+                    "channel": "direct_chain",
+                    "error": f"Step {idx + 1} failed: {act}({val})",
+                    "details": executed,
+                }
+
+            # Allow newly launched window to focus before subsequent keyboard steps
+            if act in {"open_app", "open_folder", "open_url"} and idx + 1 < total:
+                if any(s["action"] in {"type", "press_key"} for s in steps[idx + 1:]):
+                    await asyncio.sleep(0.65)
+
+        return {
+            "task_id": task_id,
+            "status": "complete",
+            "command": command,
+            "channel": "direct_chain",
+            "reason": f"Executed {len(executed)}-step deterministic chain (0 LLM tokens)",
+            "details": executed,
+        }
 
     async def execute_command(
         self,
@@ -495,7 +655,7 @@ class NexoraOrchestrator:
                     **autofill_result,
                 }
 
-            # 2. Direct OS single-step fast-path (<10ms)
+            # 2. Direct OS & Direct Web/URL single-step fast-path (<10ms, 0 LLM tokens)
             decision = self.router.classify(command, context=payload.get("context"))
             if (
                 decision.channel == ExecutionChannel.DIRECT_OS
@@ -528,6 +688,43 @@ class NexoraOrchestrator:
                         "reason": decision.reason,
                         "details": details,
                     }
+
+            if (
+                decision.channel == ExecutionChannel.BROWSER_DOM
+                and decision.confidence >= 0.85
+                and (self._is_pure_direct_os_command(command) or decision.parameters.get("fast_path"))
+                and decision.parameters.get("action") == "open_url"
+                and decision.parameters.get("url")
+            ):
+                await self.interrupt_bus.set_state(BusAgentState.ACTING)
+                url = decision.parameters["url"]
+                ok = False
+                if self.browser_ghost and self.browser_ghost._connected and "new tab" not in command.lower():
+                    ok = await self.browser_ghost.navigate(url)
+                if not ok:
+                    ok = bool(self.os_commands.open_url(url))
+                if ok:
+                    await self._emit_event({
+                        "type": "step_complete",
+                        "iteration": 1,
+                        "action": "open_url",
+                        "success": True,
+                        "verified": True,
+                        "details": f"direct_web: {url}",
+                    })
+                    return {
+                        "task_id": task_id,
+                        "status": "complete",
+                        "command": command,
+                        "channel": ExecutionChannel.BROWSER_DOM.value,
+                        "reason": decision.reason,
+                        "details": {"url": url},
+                    }
+
+            # 2b. Zero-token deterministic chained fast-path (e.g. "open calc and input 7789")
+            chain_steps = self._try_parse_deterministic_chain(command)
+            if chain_steps:
+                return await self._execute_deterministic_chain(task_id, command, chain_steps)
 
             # 3. Autonomous Observe-Think-Act-Verify loop
             await self.interrupt_bus.set_state(BusAgentState.OBSERVING)
@@ -827,7 +1024,7 @@ class NexoraOrchestrator:
         self._scheduled_commands.pop(task_id, None)
         return self.scheduler.unschedule_task(task_id)
 
-    def perceive_now(self, prompt: Optional[str] = None) -> Dict[str, Any]:
+    def perceive_now(self, prompt: Optional[str] = None, include_image: bool = False) -> Dict[str, Any]:
         """Run a synchronous perception cycle and return JSON-safe element metadata."""
         res = self.perception.perceive(prompt=prompt)
         clean_elements = []
@@ -841,7 +1038,7 @@ class NexoraOrchestrator:
                     "bbox": [int(x) for x in elem.get("bbox", [0, 0, 0, 0])],
                     "center": [int(x) for x in elem.get("center", [0, 0])],
                 })
-        return {
+        payload: Dict[str, Any] = {
             "elements_count": len(clean_elements),
             "uia_count": len(res.uia_elements),
             "vision_count": len(res.vision_elements),
@@ -850,6 +1047,55 @@ class NexoraOrchestrator:
             "monitor_info": res.monitor_info,
             "elements": clean_elements,
             "vlm_response": res.vlm_response,
+        }
+        if include_image:
+            img = res.annotated_image if res.annotated_image is not None else res.image
+            if img is not None:
+                try:
+                    import base64
+                    import cv2
+                    ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+                    if ok:
+                        payload["annotated_image_b64"] = "data:image/jpeg;base64," + base64.b64encode(buf).decode("utf-8")
+                except Exception:
+                    pass
+        return payload
+
+    def configure_vlm(
+        self,
+        provider: str,
+        api_key: Optional[str] = None,
+        model: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Update active VLM provider/model/API key at runtime."""
+        prov = provider.lower().strip()
+        if prov not in {"groq", "gemini", "claude", "ollama"}:
+            raise ValueError(f"Unsupported VLM provider: {provider}")
+        settings.vlm_provider = prov  # type: ignore[assignment]
+        if prov == "groq":
+            if api_key:
+                settings.groq_api_key = api_key
+            if model:
+                settings.groq_model = model
+        elif prov == "gemini" and api_key:
+            settings.gemini_api_key = api_key
+        elif prov == "claude" and api_key:
+            settings.claude_api_key = api_key
+        elif prov == "ollama" and model:
+            settings.ollama_vlm_model = model
+
+        self.vlm_adapter = VLMAdapter(
+            provider=prov,
+            api_key=api_key,
+            groq_model=settings.groq_model,
+            ollama_base_url=settings.ollama_base_url,
+            ollama_model=settings.ollama_vlm_model,
+        )
+        self.state_machine.vlm_provider = prov
+        self.state_machine._vlm_adapter = self.vlm_adapter
+        return {
+            "vlm_provider": settings.vlm_provider,
+            "vlm_model": settings.groq_model if prov == "groq" else (settings.ollama_vlm_model if prov == "ollama" else ("gemini-2.5-flash" if prov == "gemini" else "claude-sonnet-4-20250514")),
         }
 
     def get_status(self) -> Dict[str, Any]:

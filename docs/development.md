@@ -60,7 +60,7 @@ Variables defined in [`.env.example`](../.env.example) and parsed in [`backend/c
 | `WHISPER_COMPUTE_TYPE` | `float16` | `float16` / `int8` / `int8_float16` |
 | `KOKORO_VOICE` | `af_heart` | Voice ID when Kokoro TTS is installed |
 | `SILERO_VAD_THRESHOLD` | `0.7` | Speech detection threshold (`0.0`–`1.0`) |
-| `OMNIPARSER_ICON_DET_MODEL` | `weights/icon_detect.pt` | YOLO icon detection checkpoint path |
+| `OMNIPARSER_ICON_DET_MODEL` | `weights/icon_detect_v3/model.pt` | Icon detection checkpoint path (`icon_detect_v3` TorchScript YOLOv9-E by default; legacy Ultralytics `icon_detect.pt` also supported) |
 | `PADDLE_OCR_LANG` | `en` | OCR language code |
 | `NEXORA_DATA_DIR` | `./data` | Base directory for logs, vault, recordings, skills |
 | `LOG_LEVEL` | `INFO` | `DEBUG` / `INFO` / `WARNING` / `ERROR` |
@@ -80,8 +80,8 @@ Variables defined in [`.env.example`](../.env.example) and parsed in [`backend/c
 ### PaddleOCR CPU oneDNN Error on Windows
 PaddlePaddle 3.x can raise `NotImplementedError: ConvertPirAttribute2RuntimeAttribute ...` on CPU-only setups. `OmniParserEngine` sets `FLAGS_use_mkldnn=0` / `PADDLE_DISABLE_ONEDNN=1` and automatically falls back to `easyocr` or `pytesseract` if installed. For best OCR performance, either install CUDA-enabled `paddlepaddle` or install `easyocr`.
 
-### Missing `weights/icon_detect.pt`
-If OmniParser YOLO weights are absent, `OmniParserEngine` logs a warning and skips icon detection while continuing with UIA + OCR.
+### Missing `weights/icon_detect_v3/model.pt`
+Download the MIT-licensed `icon_detect_v3` TorchScript weights from [`microsoft/OmniParser-v2.0`](https://huggingface.co/microsoft/OmniParser-v2.0) (`icon_detect_v3/model.pt`). If OmniParser weights are absent, `OmniParserEngine` logs a warning and skips icon detection while continuing with UIA + OCR.
 
 ### Python 3.12 vs. Python 3.13
 - `kokoro` TTS is currently unavailable on Python 3.13; `TTSEngine` automatically falls back to `pyttsx3` (wrapped in COM initialization on background threads).

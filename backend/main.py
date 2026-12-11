@@ -22,10 +22,12 @@ import logging
 import secrets
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -50,6 +52,19 @@ except ImportError:
 # ============================================================
 settings.data_path.joinpath("logs").mkdir(exist_ok=True)
 if LOGURU_AVAILABLE:
+    class _InterceptHandler(logging.Handler):
+        """Route stdlib logging (orchestrator, state_machine, perception, etc.) into Loguru."""
+        def emit(self, record: logging.LogRecord) -> None:
+            try:
+                level = logger.level(record.levelname).name
+            except ValueError:
+                level = record.levelno
+            frame, depth = logging.currentframe(), 2
+            while frame and frame.f_code.co_filename == logging.__file__:
+                frame = frame.f_back
+                depth += 1
+            logger.opt(depth=depth, exception=record.exc_info).log(level, record.getMessage())
+
     logger.remove()
     logger.add(
         sys.stdout,
@@ -65,6 +80,7 @@ if LOGURU_AVAILABLE:
         compression="zip",
         format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {name}:{function}:{line} - {message}",
     )
+    logging.basicConfig(handlers=[_InterceptHandler()], level=getattr(logging, settings.log_level, logging.INFO), force=True)
 
 
 # ============================================================
@@ -77,8 +93,9 @@ class ConnectionManager:
         self.active_connections: dict[str, WebSocket] = {}
         self.connection_metadata: dict[str, dict] = {}
 
-    async def connect(self, websocket: WebSocket, client_id: str) -> None:
-        await websocket.accept()
+    async def connect(self, websocket: WebSocket, client_id: str, accept: bool = True) -> None:
+        if accept:
+            await websocket.accept()
         self.active_connections[client_id] = websocket
         self.connection_metadata[client_id] = {
             "connected_at": time.time(),
@@ -151,22 +168,28 @@ async def verify_session_token(
     return credentials.credentials
 
 
-async def verify_ws_token(websocket: WebSocket) -> bool:
-    """Verify session token from WebSocket query parameter or first message."""
+async def verify_ws_token(websocket: WebSocket) -> tuple[bool, bool]:
+    """
+    Verify session token from WebSocket query parameter or first auth message.
+
+    Returns:
+        Tuple (authorized, already_accepted)
+    """
     token = websocket.query_params.get("token")
     if token and token == settings.session_token:
-        return True
+        return True, False
 
+    await websocket.accept()
     try:
         data = await asyncio.wait_for(websocket.receive_json(), timeout=5.0)
         if data.get("type") == "auth" and data.get("token") == settings.session_token:
-            return True
+            return True, True
     except asyncio.TimeoutError:
         pass
     except Exception:
         pass
 
-    return False
+    return False, True
 
 
 # ============================================================
@@ -262,6 +285,29 @@ class VoiceTranscriptRequest(BaseModel):
     duration_ms: float = 1000.0
 
 
+class VoiceSpeakRequest(BaseModel):
+    text: str
+    play_local: bool = True
+    return_audio: bool = False
+
+
+class VoiceAudioRequest(BaseModel):
+    audio_b64: str
+    sample_rate: int = 16000
+    format: str = "pcm_f32"
+
+
+class VoiceConfigRequest(BaseModel):
+    voice: Optional[str] = None
+    speed: Optional[float] = None
+
+
+class VLMConfigRequest(BaseModel):
+    provider: str
+    model: Optional[str] = None
+    api_key: Optional[str] = None
+
+
 class DemoEventRequest(BaseModel):
     action_type: str
     process_name: str
@@ -340,6 +386,9 @@ async def lifespan(app: FastAPI):
     await orchestrator.start()
 
     logger.info(f"NEXORA daemon started on {settings.host}:{settings.port}")
+    logger.info(f"Web console: http://{settings.host}:{settings.port}/")
+    logger.info(f"Quick Open:  http://{settings.host}:{settings.port}/#token={settings.session_token}")
+    logger.info(f"API docs:    http://{settings.host}:{settings.port}/docs")
     logger.info(f"WebSocket endpoint: ws://{settings.host}:{settings.port}/ws/agent")
 
     yield
@@ -373,11 +422,29 @@ app.add_middleware(
 # ============================================================
 # REST Endpoints
 # ============================================================
+CONSOLE_HTML_PATH = Path(__file__).resolve().parent / "web" / "console.html"
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+async def web_console():
+    """Serve the local interactive NEXORA web console."""
+    if not CONSOLE_HTML_PATH.exists():
+        raise HTTPException(status_code=404, detail="Web console UI not found")
+    return HTMLResponse(content=CONSOLE_HTML_PATH.read_text(encoding="utf-8"))
+
+
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
     orch = get_orchestrator()
     bus = orch.interrupt_bus
+    prov = settings.vlm_provider
+    vlm_model = (
+        settings.groq_model if prov == "groq"
+        else (settings.ollama_vlm_model if prov == "ollama"
+              else ("gemini-2.5-flash" if prov == "gemini" else "claude-sonnet-4-20250514"))
+    )
+    voice_info = orch.voice.tts.engine.get_voice_info()
     return {
         "status": "healthy",
         "timestamp": time.time(),
@@ -389,6 +456,13 @@ async def health_check():
         "active_command": orch._active_command,
         "vault_available": orch.vault is not None,
         "vector_store_available": orch.vector_store is not None,
+        "vlm_provider": prov,
+        "vlm_model": vlm_model,
+        "voice_running": orch.voice.is_running,
+        "kokoro_available": voice_info.get("kokoro_available", False),
+        "kokoro_onnx_available": voice_info.get("kokoro_onnx_available", False),
+        "pyttsx3_available": voice_info.get("pyttsx3_available", False),
+        "tts_engine": voice_info.get("engine", "none"),
     }
 
 
@@ -396,16 +470,48 @@ async def health_check():
 async def get_config(token: str = Depends(verify_session_token)):
     """Get current configuration (sanitized)."""
     orch = get_orchestrator()
+    prov = settings.vlm_provider
+    vlm_model = (
+        settings.groq_model if prov == "groq"
+        else (settings.ollama_vlm_model if prov == "ollama"
+              else ("gemini-2.5-flash" if prov == "gemini" else "claude-sonnet-4-20250514"))
+    )
+    vlm_configured = bool(
+        (prov == "groq" and settings.groq_api_key and not settings.groq_api_key.startswith("your_"))
+        or (prov == "gemini" and settings.gemini_api_key and not settings.gemini_api_key.startswith("your_"))
+        or (prov == "claude" and settings.claude_api_key and not settings.claude_api_key.startswith("your_"))
+        or prov == "ollama"
+    )
     return {
         "host": settings.host,
         "port": settings.port,
-        "vlm_provider": settings.vlm_provider,
+        "vlm_provider": prov,
+        "vlm_model": vlm_model,
+        "vlm_configured": vlm_configured,
         "whisper_model": settings.whisper_model_size,
+        "kokoro_voice": settings.kokoro_voice,
         "cuda_available": settings.cuda_available,
         "vram_budget_gb": settings.vram_budget_gb,
         "estimated_vram_usage_gb": settings.estimated_vram_usage_gb,
         "voice_running": orch.voice.is_running,
     }
+
+
+@app.post("/config/vlm")
+async def update_vlm_config_endpoint(
+    req: VLMConfigRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Update active VLM provider, model, or API key at runtime."""
+    try:
+        updated = get_orchestrator().configure_vlm(
+            provider=req.provider,
+            api_key=req.api_key,
+            model=req.model,
+        )
+        return {"success": True, **updated}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/interrupt/panic")
@@ -488,10 +594,11 @@ async def autofill_form_endpoint(
 @app.post("/perceive")
 async def perceive_endpoint(
     prompt: Optional[str] = Query(default=None),
+    include_image: bool = Query(default=False),
     token: str = Depends(verify_session_token),
 ):
     """Run an on-demand perception cycle and return fused SoM elements."""
-    return get_orchestrator().perceive_now(prompt=prompt)
+    return get_orchestrator().perceive_now(prompt=prompt, include_image=include_image)
 
 
 @app.get("/vault/fields")
@@ -643,6 +750,85 @@ async def process_voice_transcript_endpoint(
     return {"cleaned_text": cleaned, "dispatched": cleaned is not None}
 
 
+@app.get("/voice/status")
+async def get_voice_status_endpoint(token: str = Depends(verify_session_token)):
+    """Return voice subsystem status and available TTS voices."""
+    orch = get_orchestrator()
+    voices = orch.voice.tts.engine.list_voices()
+    return {
+        **orch.voice.get_status(),
+        "voices": voices,
+    }
+
+
+@app.post("/voice/start")
+async def start_voice_endpoint(token: str = Depends(verify_session_token)):
+    """Start full-duplex local microphone & VAD listening loop."""
+    orch = get_orchestrator()
+    ok = await orch.voice.start()
+    return {"success": ok, "running": orch.voice.is_running, "status": orch.voice.get_status()}
+
+
+@app.post("/voice/stop")
+async def stop_voice_endpoint(token: str = Depends(verify_session_token)):
+    """Stop full-duplex local microphone & TTS playback."""
+    orch = get_orchestrator()
+    await orch.voice.stop()
+    return {"success": True, "running": orch.voice.is_running}
+
+
+@app.post("/voice/speak")
+async def speak_voice_endpoint(
+    req: VoiceSpeakRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Synthesize speech with Kokoro/pyttsx3 TTS and optionally return WAV audio."""
+    orch = get_orchestrator()
+    if req.play_local:
+        orch.voice.speak(req.text, blocking=False)
+    audio_b64 = ""
+    if req.return_audio:
+        audio_b64 = await orch.voice.synthesize_wav_b64(req.text)
+    return {
+        "success": True,
+        "text": req.text,
+        "engine": orch.voice.tts.engine.get_voice_info().get("engine"),
+        "audio_wav_b64": audio_b64,
+    }
+
+
+@app.post("/voice/audio")
+async def upload_voice_audio_endpoint(
+    req: VoiceAudioRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Transcribe browser-captured audio via Faster-Whisper and execute command."""
+    res = await get_orchestrator().voice.process_encoded_audio(
+        req.audio_b64,
+        sample_rate=req.sample_rate,
+        audio_format=req.format,
+    )
+    return {"success": True, **res}
+
+
+@app.post("/voice/config")
+async def configure_voice_endpoint(
+    req: VoiceConfigRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Update TTS voice and speech rate."""
+    orch = get_orchestrator()
+    orch.voice.tts.engine.set_voice(voice=req.voice, speed=req.speed)
+    return {"success": True, "voice_info": orch.voice.tts.engine.get_voice_info()}
+
+
+@app.post("/voice/bargein")
+async def bargein_voice_endpoint(token: str = Depends(verify_session_token)):
+    """Immediately flush active TTS playback."""
+    latency_ms = get_orchestrator().voice.flush_tts("REST manual barge-in")
+    return {"success": True, "latency_ms": latency_ms}
+
+
 @app.post("/shadow/recording/start")
 async def start_shadow_recording_endpoint(
     session_id: Optional[str] = Query(default=None),
@@ -765,12 +951,13 @@ async def websocket_agent(websocket: WebSocket):
     - Client sends commands, confirm_response, memory_proposal_response, voice_transcript, perceive, cancel_task
     - Ping/pong for keepalive
     """
-    if not await verify_ws_token(websocket):
+    authorized, already_accepted = await verify_ws_token(websocket)
+    if not authorized:
         await websocket.close(code=4001, reason="Authentication failed")
         return
 
     client_id = secrets.token_hex(8)
-    await manager.connect(websocket, client_id)
+    await manager.connect(websocket, client_id, accept=not already_accepted)
 
     orchestrator = get_orchestrator()
     bus = orchestrator.interrupt_bus
@@ -816,7 +1003,13 @@ async def websocket_agent(websocket: WebSocket):
 
             msg_type = data.get("type")
 
-            if msg_type == "ping":
+            if msg_type == "auth":
+                # Client may still send an initial auth frame even when authenticated via ?token=
+                if data.get("token") != settings.session_token:
+                    await websocket.close(code=4001, reason="Authentication failed")
+                    break
+
+            elif msg_type == "ping":
                 pong = PongMessage(server_time=time.time())
                 await websocket.send_json(pong.model_dump())
 
@@ -877,8 +1070,49 @@ async def websocket_agent(websocket: WebSocket):
                     "dispatched": cleaned is not None,
                 })
 
+            elif msg_type == "voice_audio":
+                res = await orchestrator.voice.process_encoded_audio(
+                    data.get("audio_b64", ""),
+                    sample_rate=int(data.get("sample_rate", 16000)),
+                    audio_format=str(data.get("format", "pcm_f32")),
+                )
+                await websocket.send_json({"type": "voice_audio_ack", **res})
+
+            elif msg_type == "voice_start":
+                ok = await orchestrator.voice.start()
+                await websocket.send_json({
+                    "type": "voice_status",
+                    "status": "listening" if ok else "unavailable",
+                    "running": orchestrator.voice.is_running,
+                })
+
+            elif msg_type == "voice_stop":
+                await orchestrator.voice.stop()
+                await websocket.send_json({"type": "voice_status", "status": "stopped", "running": False})
+
+            elif msg_type == "voice_speak":
+                text_to_speak = str(data.get("text", ""))
+                if data.get("play_local", True):
+                    orchestrator.voice.speak(text_to_speak, blocking=False)
+                audio_b64 = ""
+                if data.get("return_audio", False) and text_to_speak:
+                    audio_b64 = await orchestrator.voice.synthesize_wav_b64(text_to_speak)
+                await websocket.send_json({
+                    "type": "voice_tts_audio",
+                    "text": text_to_speak,
+                    "audio_wav_b64": audio_b64,
+                })
+
+            elif msg_type == "voice_bargein":
+                latency_ms = orchestrator.voice.flush_tts("WebSocket barge-in")
+                await websocket.send_json({"type": "voice_bargein_ack", "latency_ms": latency_ms})
+
             elif msg_type == "perceive":
-                perc = await asyncio.to_thread(orchestrator.perceive_now, data.get("prompt"))
+                perc = await asyncio.to_thread(
+                    orchestrator.perceive_now,
+                    data.get("prompt"),
+                    bool(data.get("include_image", False)),
+                )
                 await websocket.send_json({"type": "perceive_result", **perc})
 
             elif msg_type == "cancel_task":

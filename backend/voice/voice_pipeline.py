@@ -5,16 +5,19 @@ Unifies AudioStream, Silero VAD + BargeInController, Faster-Whisper STTEngine,
 TTSStreamer, and InterruptBus into a coordinated full-duplex voice pipeline.
 """
 
+from __future__ import annotations
+
 import asyncio
 import inspect
 import logging
 import queue
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 import numpy as np
 
-from backend.core.interrupt_bus import InterruptBus, InterruptSource
+if TYPE_CHECKING:
+    from backend.core.interrupt_bus import InterruptBus
 from backend.voice.audio_stream import AudioStream, SOUNDDEVICE_AVAILABLE
 from backend.voice.stt_engine import STTEngine, TranscriptionResult
 from backend.voice.tts_engine import TTSStreamer
@@ -88,6 +91,9 @@ class VoiceController:
         if self.audio_stream is None:
             self.audio_stream = AudioStream(sample_rate=self.sample_rate, block_ms=30)
 
+        self.tts.engine.direct_playback = False
+        self.tts.engine.stream_sample_rate = self.sample_rate
+
         input_q: queue.Queue = queue.Queue()
         await self.audio_stream.start(input_q, self.tts.get_queue())
         self._running = True
@@ -101,6 +107,8 @@ class VoiceController:
         self._running = False
         self.tts.stop()
         self.tts.clear_queue()
+        if self.audio_stream is not None and hasattr(self.audio_stream, "clear_output_buffer"):
+            self.audio_stream.clear_output_buffer()
         self.vad.set_tts_playing(False)
 
         if self._listen_task is not None:
@@ -170,8 +178,11 @@ class VoiceController:
         t0 = time.perf_counter()
         self.tts.stop()
         self.tts.clear_queue()
+        if self.audio_stream is not None and hasattr(self.audio_stream, "clear_output_buffer"):
+            self.audio_stream.clear_output_buffer()
         self.vad.set_tts_playing(False)
         if self.interrupt_bus is not None:
+            from backend.core.interrupt_bus import InterruptSource
             self.interrupt_bus.trigger(InterruptSource.VOICE_BARGEIN, reason)
         return (time.perf_counter() - t0) * 1000
 
@@ -254,10 +265,64 @@ class VoiceController:
         """Speak text through TTSStreamer while tracking playback state for VAD."""
         if not text:
             return
+        self.tts.engine.direct_playback = not self._running
         self.vad.set_tts_playing(True)
         self.tts.speak(text, blocking=blocking)
         if blocking:
             self.vad.set_tts_playing(False)
+
+    async def process_encoded_audio(
+        self,
+        audio_b64: str,
+        sample_rate: int = 16000,
+        audio_format: str = "pcm_f32",
+    ) -> Dict[str, Any]:
+        """Decode base64 audio from browser mic, transcribe with Faster-Whisper, and dispatch."""
+        import base64
+        import io
+        import wave
+
+        raw = base64.b64decode(audio_b64)
+        sr = int(sample_rate or 16000)
+        if audio_format == "wav":
+            with wave.open(io.BytesIO(raw), "rb") as wf:
+                sr = wf.getframerate()
+                frames = wf.readframes(wf.getnframes())
+                audio = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+        elif audio_format == "pcm_i16":
+            audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+        else:
+            audio = np.frombuffer(raw, dtype=np.float32)
+
+        if sr != self.sample_rate and len(audio) > 0:
+            ratio = self.sample_rate / float(sr)
+            out_len = max(1, int(round(len(audio) * ratio)))
+            x_old = np.linspace(0.0, 1.0, num=len(audio), endpoint=False)
+            x_new = np.linspace(0.0, 1.0, num=out_len, endpoint=False)
+            audio = np.interp(x_new, x_old, audio).astype(np.float32)
+
+        duration_ms = (len(audio) / max(1, self.sample_rate)) * 1000.0
+        result: TranscriptionResult = await asyncio.to_thread(
+            self.stt.transcribe, audio, self.sample_rate
+        )
+        cleaned = await self.process_transcript(
+            result.raw_text or result.text,
+            duration_ms=duration_ms,
+            confidence=result.confidence,
+        )
+        return {
+            "raw_text": result.raw_text,
+            "cleaned_text": cleaned,
+            "confidence": result.confidence,
+            "duration_ms": duration_ms,
+            "dispatched": cleaned is not None,
+        }
+
+    async def synthesize_wav_b64(self, text: str) -> str:
+        """Synthesize text into base64 WAV for browser playback."""
+        import base64
+        wav_bytes = await asyncio.to_thread(self.tts.engine.synthesize_wav_bytes, text)
+        return base64.b64encode(wav_bytes).decode("utf-8") if wav_bytes else ""
 
     def get_status(self) -> Dict[str, Any]:
         """Return voice subsystem health and metrics."""
@@ -267,4 +332,6 @@ class VoiceController:
             "sounddevice_available": SOUNDDEVICE_AVAILABLE,
             "barge_in_count": self._barge_in_count,
             "voice_info": self.tts.engine.get_voice_info(),
+            "stt_model": self.stt.model_size,
+            "stt_compute_type": self.stt.compute_type,
         }

@@ -49,10 +49,20 @@ class Settings(BaseSettings):
     # ============================================================
     # VLM Provider
     # ============================================================
-    vlm_provider: Literal["gemini", "claude", "ollama"] = Field(
-        default="gemini",
+    vlm_provider: Literal["groq", "gemini", "claude", "ollama"] = Field(
+        default="groq",
         validation_alias=AliasChoices("NEXORA_VLM_PROVIDER", "VLM_PROVIDER"),
-        description="VLM provider for reasoning",
+        description="VLM/LLM provider for reasoning",
+    )
+    groq_api_key: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("NEXORA_GROQ_API_KEY", "GROQ_API_KEY"),
+        description="Groq API key",
+    )
+    groq_model: str = Field(
+        default="openai/gpt-oss-20b",
+        validation_alias=AliasChoices("NEXORA_GROQ_MODEL", "GROQ_MODEL"),
+        description="Groq model ID",
     )
     gemini_api_key: Optional[str] = Field(default=None, description="Google Gemini API key")
     claude_api_key: Optional[str] = Field(default=None, description="Anthropic Claude API key")
@@ -68,13 +78,27 @@ class Settings(BaseSettings):
     whisper_compute_type: Literal["float16", "int8", "int8_float16"] = Field(
         default="float16", description="Whisper compute type"
     )
-    kokoro_voice: str = Field(default="af_heart", description="Kokoro TTS voice")
+    kokoro_voice: str = Field(
+        default="af_heart",
+        validation_alias=AliasChoices("NEXORA_KOKORO_VOICE", "KOKORO_VOICE"),
+        description="Kokoro TTS voice",
+    )
+    kokoro_model_path: str = Field(
+        default="weights/kokoro/kokoro-v1.0.int8.onnx",
+        validation_alias=AliasChoices("NEXORA_KOKORO_MODEL_PATH", "KOKORO_MODEL_PATH"),
+        description="Kokoro ONNX model path",
+    )
+    kokoro_voices_path: str = Field(
+        default="weights/kokoro/voices-v1.0.bin",
+        validation_alias=AliasChoices("NEXORA_KOKORO_VOICES_PATH", "KOKORO_VOICES_PATH"),
+        description="Kokoro ONNX voices file path",
+    )
     silero_vad_threshold: float = Field(default=0.7, ge=0.0, le=1.0, description="Silero VAD threshold")
 
     # ============================================================
     # Perception
     # ============================================================
-    omniparser_icon_det_model: str = Field(default="weights/icon_detect.pt", description="OmniParser icon detection model path")
+    omniparser_icon_det_model: str = Field(default="weights/icon_detect_v3/model.pt", description="OmniParser icon detection model path (icon_detect_v3 TorchScript YOLOv9-E by default; legacy icon_detect.pt Ultralytics checkpoint also supported)")
     omniparser_ocr_model: str = Field(default="weights/ocr.pt", description="OmniParser OCR model path")
     paddle_ocr_lang: str = Field(default="en", description="PaddleOCR language")
 
@@ -192,6 +216,10 @@ def validate_environment() -> list[str]:
         )
 
     # VLM provider validation
+    if settings.vlm_provider == "groq" and (
+        not settings.groq_api_key or settings.groq_api_key == "your_groq_api_key_here"
+    ):
+        issues.append("CONFIG: Groq provider selected but GROQ_API_KEY not set")
     if settings.vlm_provider == "gemini" and not settings.gemini_api_key:
         issues.append("CONFIG: Gemini provider selected but GEMINI_API_KEY not set")
     if settings.vlm_provider == "claude" and not settings.claude_api_key:
@@ -214,6 +242,7 @@ def print_startup_banner() -> None:
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║  Host:                    {settings.host}:{settings.port:<5}                                    ║
 ║  VLM Provider:            {settings.vlm_provider:<10}                                             ║
+║  Groq Model:              {settings.groq_model:<24}                               ║
 ║  CUDA Available:          {'Yes' if settings.cuda_available else 'No':<5}                                              ║
 ║  VRAM Budget:             {settings.vram_budget_gb:.1f} GB                                                 ║
 ║  Est. VRAM Usage:         {settings.estimated_vram_usage_gb:.1f} GB                                            ║

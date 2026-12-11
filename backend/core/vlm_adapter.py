@@ -53,29 +53,36 @@ class VLMAdapter:
     Unified VLM adapter for multiple providers.
     
     Usage:
-        adapter = VLMAdapter(provider="gemini", api_key="...")
+        adapter = VLMAdapter(provider="groq", api_key="...")
         action = await adapter.get_action(image, elements, task)
     """
     
     def __init__(
         self,
-        provider: str = "gemini",
+        provider: str = "groq",
         api_key: Optional[str] = None,
+        groq_model: Optional[str] = None,
         ollama_base_url: Optional[str] = None,
         ollama_model: Optional[str] = None,
     ):
         self.provider = provider.lower()
         self.api_key = api_key
+        self.groq_model = groq_model or "openai/gpt-oss-20b"
         self.ollama_base_url = ollama_base_url or "http://127.0.0.1:11434"
         self.ollama_model = ollama_model or "qwen2.5-vl-7b"
+        self.last_error: Optional[str] = None
 
         try:
             from backend.config import settings
             if not self.api_key:
-                if self.provider == "gemini":
+                if self.provider == "groq":
+                    self.api_key = settings.groq_api_key
+                elif self.provider == "gemini":
                     self.api_key = settings.gemini_api_key
                 elif self.provider == "claude":
                     self.api_key = settings.claude_api_key
+            if groq_model is None:
+                self.groq_model = settings.groq_model
             if ollama_base_url is None:
                 self.ollama_base_url = settings.ollama_base_url
             if ollama_model is None:
@@ -92,7 +99,9 @@ class VLMAdapter:
         if self._initialized:
             return
         
-        if self.provider == "gemini":
+        if self.provider == "groq":
+            self._init_groq()
+        elif self.provider == "gemini":
             self._init_gemini()
         elif self.provider == "claude":
             self._init_claude()
@@ -102,6 +111,19 @@ class VLMAdapter:
             raise ValueError(f"Unknown VLM provider: {self.provider}")
         
         self._initialized = True
+
+    def _init_groq(self):
+        """Initialize Groq API REST client."""
+        if not self.api_key or self.api_key == "your_groq_api_key_here":
+            self.last_error = "GROQ_API_KEY is not configured. Set GROQ_API_KEY in .env or Settings."
+            logger.warning(self.last_error)
+            self._client = None
+            return
+        import requests
+        self._client = requests
+        self._rest_mode = True
+        self.last_error = None
+        logger.info(f"Groq client initialized (model: {self.groq_model})")
     
     def _init_gemini(self):
         """Initialize Gemini client (SDK with REST fallback)."""
@@ -167,63 +189,142 @@ class VLMAdapter:
         pil_img.save(buf, format="JPEG", quality=85)
         return base64.b64encode(buf.getvalue()).decode('utf-8')
     
+    DECORATIVE_TYPES = {
+        "pane", "group", "separator", "scrollbar", "thumb",
+        "titlebar", "statusbar", "tooltip", "window", "custom",
+    }
+    INTERACTIVE_TYPES = {
+        "button", "edit", "input", "textbox", "combobox", "checkbox",
+        "radiobutton", "hyperlink", "menuitem", "tabitem", "listitem",
+        "splitbutton", "treeitem", "slider", "spinner",
+    }
+    MAX_PROMPT_ELEMENTS = 65
+
+    def _select_prompt_elements(self, elements: list, task: str, max_elements: int = MAX_PROMPT_ELEMENTS) -> list:
+        """Filter invisible/noisy UI elements, deduplicate static labels, and cap count while preserving IDs."""
+        task_words = {w for w in task.lower().split() if len(w) >= 3}
+        filtered = []
+        seen_static = set()
+        unlabeled_icons = 0
+
+        for elem in elements:
+            if elem.get("is_visible") is False or elem.get("is_offscreen") is True:
+                continue
+            bbox = elem.get("bbox")
+            if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+                if (bbox[2] - bbox[0]) <= 2 or (bbox[3] - bbox[1]) <= 2:
+                    continue
+
+            etype = str(elem.get("type", "unknown")).strip()
+            etype_low = etype.lower()
+            label = str(elem.get("label", "") or "").strip()
+            is_unlabeled_icon = etype_low == "icon" and label.lower() in {"", "icon"}
+
+            if is_unlabeled_icon:
+                # Text-only Groq has no image input, so generic "icon" boxes carry zero semantic signal
+                if self.provider == "groq":
+                    continue
+                unlabeled_icons += 1
+                if unlabeled_icons > 10:
+                    continue
+            elif not label:
+                if etype_low in self.DECORATIVE_TYPES or etype_low in {"text", "document", "image"}:
+                    continue
+            elif etype_low not in self.INTERACTIVE_TYPES:
+                dedup_key = (etype_low, label.lower())
+                if dedup_key in seen_static:
+                    continue
+                seen_static.add(dedup_key)
+
+            filtered.append(elem)
+
+        if len(filtered) <= max_elements:
+            return filtered
+
+        def _score(elem: dict) -> tuple[int, int]:
+            etype_low = str(elem.get("type", "")).lower()
+            label_low = str(elem.get("label", "") or "").lower()
+            score = 0
+            if label_low and any(w in label_low for w in task_words):
+                score += 5
+            if etype_low in self.INTERACTIVE_TYPES:
+                score += 3
+            if label_low:
+                score += 1
+            return (score, -int(elem.get("id", 0) or 0))
+
+        top = sorted(filtered, key=_score, reverse=True)[:max_elements]
+        top.sort(key=lambda e: int(e.get("id", 0) or 0))
+        return top
+
     def _build_prompt(
         self,
         elements: list,
         task: str,
         history: Optional[List[Dict[str, Any]]] = None,
+        context: Optional[Dict[str, Any]] = None,
     ) -> str:
-        """Build the VLM prompt with element registry, history, and task."""
+        """Build a compact VLM prompt with pruned element registry, window context, history, and task."""
+        selected = self._select_prompt_elements(elements, task)
         element_lines = []
-        for elem in elements:
-            element_lines.append(
-                f"[{elem['id']}] {elem['type']}: \"{elem['label']}\" "
-                f"at center ({elem['center'][0]}, {elem['center'][1]}) "
-                f"bbox {elem['bbox']}"
-            )
-        
-        elements_text = "\n".join(element_lines)
+        for elem in selected:
+            label = str(elem.get("label", "") or "").strip().replace("\n", " ")
+            if len(label) > 80:
+                label = label[:77] + "..."
+            if label:
+                element_lines.append(f"[{elem['id']}] {elem['type']} \"{label}\"")
+            else:
+                element_lines.append(f"[{elem['id']}] {elem['type']}")
+
+        elements_text = "\n".join(element_lines) if element_lines else "(none)"
+
+        context_lines = []
+        if context:
+            if context.get("window_title"):
+                context_lines.append(f"ACTIVE WINDOW: {str(context['window_title']).strip()[:120]}")
+            if context.get("screen_size"):
+                context_lines.append(f"SCREEN: {context['screen_size']}")
+        context_text = ("\n".join(context_lines) + "\n") if context_lines else ""
+
         history_text = ""
         if history:
-            recent = history[-5:]
-            lines = [
-                f"- Step {idx + 1}: {item.get('action')} target={item.get('target_id')} "
-                f"value={item.get('value')} success={item.get('success')} "
-                f"verified={item.get('verification_passed')}"
-                for idx, item in enumerate(recent)
-            ]
-            history_text = "\nPREVIOUS ACTIONS:\n" + "\n".join(lines) + "\n"
-        
-        prompt = f"""You are NEXORA, an autonomous desktop automation agent. You can see the screen with numbered UI elements.
+            start_idx = max(0, len(history) - 8)
+            recent = history[-8:]
+            lines = []
+            for idx, item in enumerate(recent):
+                step_no = start_idx + idx + 1
+                t_lbl = str(item.get("target_label") or "").strip()
+                lbl_part = f', label="{t_lbl[:40]}"' if t_lbl else ""
+                if not item.get("success"):
+                    status = "fail"
+                elif item.get("verification_passed") is False:
+                    status = "no_change"
+                else:
+                    status = "ok"
+                err = str(item.get("error") or "").strip()
+                err_part = f" ({err[:80]})" if err else ""
+                lines.append(
+                    f"{step_no}. {item.get('action')}(id={item.get('target_id')}{lbl_part}, val={item.get('value')}) -> {status}{err_part}"
+                )
+            history_text = "PREVIOUS ACTIONS:\n" + "\n".join(lines) + "\n"
 
-TASK: {task}
-{history_text}
-SCREEN ELEMENTS (numbered with [ID]):
-{elements_text}
-
-Based on the screenshot and element list, determine the next action to take.
-
-Respond with a JSON object in this exact format:
-{{
-    "thought": "Your reasoning about the current state and what to do next",
-    "action_type": "click|type|scroll|open_folder|open_app|navigate|fill_form|wait|finish|ask_user",
-    "target_id": <element ID number or null>,
-    "value": "<text to type, URL to navigate, folder name, or null>",
-    "risk_level": "safe|confirm",
-    "confidence": <0.0 to 1.0>
-}}
-
-Rules:
-- Use "finish" when the task is complete
-- Use "ask_user" when you need clarification
-- Use "fill_form" when filling multiple form fields from user profile memory
-- Set risk_level to "confirm" for form submissions, deletions, or payments
-- Set target_id to the element number you want to interact with
-- For typing, set value to the text to type
-- For scrolling, set value to number of scrolls (positive=down, negative=up)
-
-Respond ONLY with the JSON object, no other text."""
-        
+        prompt = (
+            f"TASK: {task}\n"
+            f"{context_text}"
+            f"{history_text}"
+            f"ELEMENTS:\n{elements_text}\n\n"
+            "Return ONLY valid JSON for the single next action:\n"
+            '{"thought":"brief reason","action_type":"click|type|press_key|hotkey|scroll|open_folder|open_app|navigate|fill_form|wait|finish|ask_user",'
+            '"target_id":<int|null>,"value":"<str|null>","risk_level":"safe|confirm","confidence":<0..1>}\n'
+            "Rules:\n"
+            "- Execute chained tasks step-by-step; do not repeat ok/failed steps in PREVIOUS ACTIONS; emit \"finish\" ONLY when all parts of TASK are done.\n"
+            "- If ACTIVE WINDOW is \"NEXORA Console\" and TASK targets another app or website, use open_app or navigate first; do not click/type inside NEXORA Console.\n"
+            "- open_app: value=calc|notepad|chrome|msedge|explorer|code, target_id=null.\n"
+            "- navigate: value=https://... (opens tab once; never repeat an ok navigate).\n"
+            "- type: target_id=<id> to click field first, or null to type into active app; value=text.\n"
+            "- press_key: value=enter|tab|escape|backspace; hotkey: value=\"ctrl+c\".\n"
+            "- fill_form: autofill from user vault; confirm: submissions/deletions/payments."
+        )
         return prompt
     
     async def get_action(
@@ -232,6 +333,7 @@ Respond ONLY with the JSON object, no other text."""
         elements: list,
         task: str,
         history: Optional[List[Dict[str, Any]]] = None,
+        context: Optional[Dict[str, Any]] = None,
     ) -> Optional[VLMAction]:
         """
         Get the next action from the VLM.
@@ -241,6 +343,7 @@ Respond ONLY with the JSON object, no other text."""
             elements: Fused element list with SoM IDs
             task: Natural language task description
             history: Optional recent execution history
+            context: Optional screen/window context (window_title, screen_size)
         
         Returns:
             VLMAction or None if failed
@@ -248,13 +351,19 @@ Respond ONLY with the JSON object, no other text."""
         self._lazy_init()
         
         if self._client is None:
+            if not self.last_error:
+                self.last_error = f"VLM client not configured for provider '{self.provider}'"
             logger.warning("VLM client not available, returning None")
             return None
         
         try:
-            image_b64 = self._encode_image(image)
-            prompt = self._build_prompt(elements, task, history=history)
+            self.last_error = None
+            prompt = self._build_prompt(elements, task, history=history, context=context)
             
+            if self.provider == "groq":
+                return await self._groq_call(prompt)
+
+            image_b64 = self._encode_image(image)
             if self.provider == "gemini":
                 return await self._gemini_call(image_b64, prompt)
             elif self.provider == "claude":
@@ -263,7 +372,55 @@ Respond ONLY with the JSON object, no other text."""
                 return await self._ollama_call(image_b64, prompt)
             
         except Exception as e:
-            logger.error(f"VLM call failed: {e}")
+            self.last_error = f"VLM call failed: {e}"
+            logger.error(self.last_error)
+            return None
+
+    async def _groq_call(self, prompt: str) -> Optional[VLMAction]:
+        """Call Groq Chat Completions API (openai/gpt-oss-20b text/reasoning model)."""
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload: Dict[str, Any] = {
+            "model": self.groq_model,
+            "temperature": 0.0,
+            "max_tokens": 512,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "NEXORA desktop automation planner. Output strictly valid JSON.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+        }
+        if "gpt-oss" in self.groq_model.lower():
+            payload["reasoning_effort"] = "low"
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        try:
+            response = await asyncio.to_thread(
+                self._client.post, url, headers=headers, json=payload, timeout=30
+            )
+            if response.status_code == 400 and ("response_format" in response.text or "reasoning_effort" in response.text):
+                payload.pop("response_format", None)
+                payload.pop("reasoning_effort", None)
+                response = await asyncio.to_thread(
+                    self._client.post, url, headers=headers, json=payload, timeout=30
+                )
+            if response.status_code == 200:
+                data = response.json()
+                text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                parsed = self._parse_response(text)
+                if parsed is None:
+                    self.last_error = f"Groq returned unparseable action JSON: {text[:200]}"
+                return parsed
+            self.last_error = f"Groq API error {response.status_code}: {response.text[:300]}"
+            logger.error(self.last_error)
+            return None
+        except Exception as e:
+            self.last_error = f"Groq call failed: {e}"
+            logger.error(self.last_error)
             return None
     
     async def _gemini_call(self, image_b64: str, prompt: str) -> Optional[VLMAction]:

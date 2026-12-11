@@ -31,6 +31,7 @@ class OSCommandExecutor:
     
     def __init__(self):
         self._windows_search_available_cache: Optional[bool] = None
+        self._start_menu_cache: Optional[dict[str, Path]] = None
 
     @property
     def _windows_search_available(self) -> bool:
@@ -122,14 +123,36 @@ class OSCommandExecutor:
             print(f"Failed to open URL {url}: {e}")
             return False
     
+    def _get_start_menu_apps(self) -> dict[str, Path]:
+        """Lazily index Windows Start Menu shortcuts for fast app launching."""
+        if self._start_menu_cache is not None:
+            return self._start_menu_cache
+        apps: dict[str, Path] = {}
+        roots = [
+            Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
+            Path(os.environ.get("PROGRAMDATA", "C:\\ProgramData")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
+        ]
+        for root in roots:
+            if not root.exists():
+                continue
+            try:
+                for item in root.rglob("*.lnk"):
+                    key = item.stem.lower().strip()
+                    apps.setdefault(key, item)
+            except Exception:
+                pass
+        self._start_menu_cache = apps
+        return apps
+
     def launch_app(self, app_name: str) -> bool:
         """
         Launch an application by name.
         
         Tries multiple methods:
-        1. os.startfile with the app name (Windows app resolver)
-        2. Common installation paths
-        3. Shell command
+        1. os.startfile with the app name (Windows app resolver / URI schemes)
+        2. Cached Windows Start Menu shortcuts (.lnk)
+        3. Common installation paths
+        4. Executable on PATH via shutil.which
         
         Args:
             app_name: Name of the application (e.g., "notepad", "chrome")
@@ -138,14 +161,25 @@ class OSCommandExecutor:
             True if successful, False otherwise
         """
         try:
-            # Method 1: Try os.startfile (works for registered apps)
+            # Method 1: Try os.startfile (works for registered apps & URI schemes like ms-settings:)
             try:
                 os.startfile(app_name)
                 return True
             except Exception:
                 pass
+
+            # Method 2: Windows Start Menu shortcut lookup
+            key = app_name.lower().strip()
+            shortcuts = self._get_start_menu_apps()
+            if key in shortcuts:
+                os.startfile(str(shortcuts[key]))
+                return True
+            for sc_name, sc_path in shortcuts.items():
+                if key in sc_name:
+                    os.startfile(str(sc_path))
+                    return True
             
-            # Method 2: Try common paths
+            # Method 3: Try common paths
             common_paths = [
                 Path(os.environ.get('PROGRAMFILES', 'C:\\Program Files')) / app_name,
                 Path(os.environ.get('PROGRAMFILES(X86)', 'C:\\Program Files (x86)')) / app_name,
@@ -158,12 +192,11 @@ class OSCommandExecutor:
                     os.startfile(str(path))
                     return True
             
-            # Method 3: Try shell command
-            try:
-                subprocess.Popen(app_name, shell=True)
+            # Method 4: Executable on PATH
+            exe = shutil.which(app_name)
+            if exe:
+                subprocess.Popen([exe])
                 return True
-            except Exception:
-                pass
             
             return False
         except Exception as e:

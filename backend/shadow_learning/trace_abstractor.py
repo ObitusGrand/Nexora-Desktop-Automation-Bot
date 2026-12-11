@@ -174,7 +174,24 @@ class TraceAbstractor:
         raw_text: Optional[str] = None
 
         try:
-            if provider == "gemini" and settings.gemini_api_key and settings.gemini_api_key != "your_gemini_api_key_here":
+            if provider == "groq" and settings.groq_api_key and settings.groq_api_key != "your_groq_api_key_here":
+                r = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {settings.groq_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": settings.groq_model,
+                        "temperature": 0.0,
+                        "max_tokens": 1024,
+                        "messages": [{"role": "user", "content": prompt}],
+                    },
+                    timeout=20,
+                )
+                if r.status_code == 200:
+                    raw_text = r.json().get("choices", [{}])[0].get("message", {}).get("content")
+            elif provider == "gemini" and settings.gemini_api_key and settings.gemini_api_key != "your_gemini_api_key_here":
                 url = (
                     "https://generativelanguage.googleapis.com/v1beta/models/"
                     f"gemini-2.5-flash:generateContent?key={settings.gemini_api_key}"

@@ -110,12 +110,13 @@ class UIATreeExtractor:
         self._last_extraction_time = 0.0
         self._element_counter = 0
 
-    def extract_foreground_window(self, max_depth: int = 10) -> list[UIAElement]:
+    def extract_foreground_window(self, max_depth: int = 10, max_elements: int = 250) -> list[UIAElement]:
         """
         Extract UIA tree for the foreground window only.
 
         Args:
             max_depth: Maximum tree depth to traverse
+            max_elements: Maximum number of elements to collect before stopping
 
         Returns:
             Flat list of UIAElement objects
@@ -140,7 +141,7 @@ class UIATreeExtractor:
                 logger.warning("No foreground window found")
                 return []
 
-            elements = self._extract_from_window(foreground, max_depth)
+            elements = self._extract_from_window(foreground, max_depth, max_elements=max_elements)
 
             extraction_time_ms = (time.perf_counter() - start_time) * 1000
             self._last_extraction_time = time.time()
@@ -192,7 +193,7 @@ class UIATreeExtractor:
             logger.error(f"UIA full extraction failed: {e}")
             return []
 
-    def _extract_from_window(self, window, max_depth: int) -> list[UIAElement]:
+    def _extract_from_window(self, window, max_depth: int, max_elements: int = 250) -> list[UIAElement]:
         """Extract elements from a window recursively."""
         self._element_counter = 0
         elements = []
@@ -200,7 +201,14 @@ class UIATreeExtractor:
         try:
             # Get the root element using element_info
             root_info = window.element_info
-            self._traverse_element_info(root_info, elements, depth=0, max_depth=max_depth, parent_id=None)
+            self._traverse_element_info(
+                root_info,
+                elements,
+                depth=0,
+                max_depth=max_depth,
+                parent_id=None,
+                max_elements=max_elements,
+            )
         except Exception as e:
             logger.error(f"Failed to traverse window: {e}")
 
@@ -213,9 +221,10 @@ class UIATreeExtractor:
         depth: int,
         max_depth: int,
         parent_id: Optional[int],
+        max_elements: int = 250,
     ) -> Optional[int]:
         """Recursively traverse UIA element tree using UIAElementInfo."""
-        if depth > max_depth:
+        if depth > max_depth or len(elements) >= max_elements:
             return None
 
         try:
@@ -275,12 +284,17 @@ class UIATreeExtractor:
                 child_id = element_id
 
             # Traverse children
-            try:
-                children = element_info.children()
-                for child in children:
-                    self._traverse_element_info(child, elements, depth + 1, max_depth, child_id)
-            except Exception:
-                pass
+            if len(elements) < max_elements:
+                try:
+                    children = element_info.children()
+                    for child in children:
+                        if len(elements) >= max_elements:
+                            break
+                        self._traverse_element_info(
+                            child, elements, depth + 1, max_depth, child_id, max_elements=max_elements
+                        )
+                except Exception:
+                    pass
 
             return child_id
 
@@ -296,8 +310,8 @@ class UIATreeExtractor:
 
         # Include interactive types
         if control_type in self.INTERACTIVE_CONTROL_TYPES:
-            # Additional filtering: skip empty decorative elements
-            if control_type in {"Pane", "Group", "Custom", "Image"}:
+            # Additional filtering: skip empty decorative/non-interactive containers
+            if control_type in {"Pane", "Group", "Custom", "Image", "Text", "Document"}:
                 # Only include if it has a name or automation_id (likely interactive)
                 if not name and not automation_id:
                     return False

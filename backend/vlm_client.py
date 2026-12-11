@@ -46,6 +46,7 @@ class VLMResponse:
 # ============================================================
 
 class VLMProvider(str, Enum):
+    GROQ = "groq"
     GEMINI = "gemini"
     CLAUDE = "claude"
     OLLAMA = "ollama"
@@ -94,7 +95,9 @@ class VLMClient:
         if api_key:
             self.api_key = api_key
         else:
-            if provider == VLMProvider.GEMINI:
+            if provider == VLMProvider.GROQ:
+                self.api_key = os.environ.get("GROQ_API_KEY", "") or os.environ.get("NEXORA_GROQ_API_KEY", "")
+            elif provider == VLMProvider.GEMINI:
                 self.api_key = os.environ.get("GEMINI_API_KEY", "")
             elif provider == VLMProvider.CLAUDE:
                 self.api_key = os.environ.get("CLAUDE_API_KEY", "")
@@ -107,7 +110,9 @@ class VLMClient:
         if model:
             self.model = model
         else:
-            if provider == VLMProvider.GEMINI:
+            if provider == VLMProvider.GROQ:
+                self.model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
+            elif provider == VLMProvider.GEMINI:
                 self.model = "gemini-2.5-flash"
             elif provider == VLMProvider.CLAUDE:
                 self.model = "claude-sonnet-4-20250514"
@@ -118,8 +123,8 @@ class VLMClient:
     
     def _is_available(self) -> bool:
         """Check if the VLM provider is available/configured."""
-        if self.provider in (VLMProvider.GEMINI, VLMProvider.CLAUDE, VLMProvider.OPENAI):
-            return bool(self.api_key)
+        if self.provider in (VLMProvider.GROQ, VLMProvider.GEMINI, VLMProvider.CLAUDE, VLMProvider.OPENAI):
+            return bool(self.api_key and not self.api_key.startswith("your_"))
         elif self.provider == VLMProvider.OLLAMA:
             try:
                 r = requests.get(f"{self.base_url}/api/tags", timeout=2)
@@ -180,7 +185,9 @@ class VLMClient:
             )
         
         try:
-            if self.provider == VLMProvider.GEMINI:
+            if self.provider == VLMProvider.GROQ:
+                return self._analyze_groq(image, prompt)
+            elif self.provider == VLMProvider.GEMINI:
                 return self._analyze_gemini(image, prompt)
             elif self.provider == VLMProvider.CLAUDE:
                 return self._analyze_claude(image, prompt)
@@ -393,6 +400,63 @@ class VLMClient:
                 provider=self.provider.value,
                 model=self.model,
                 error=f"Ollama API exception: {e}",
+            )
+
+    def _analyze_groq(self, image: Optional[np.ndarray], prompt: str) -> VLMResponse:
+        """Analyze using Groq Chat Completions API (text-first for openai/gpt-oss-20b)."""
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        img_note = ""
+        if image is not None and hasattr(image, "shape"):
+            h, w = image.shape[:2]
+            img_note = f"\n[Screen resolution context: {w}x{h} pixels]"
+        payload = {
+            "model": self.model,
+            "max_tokens": 1024,
+            "temperature": 0.0,
+            "messages": [
+                {"role": "user", "content": f"{prompt}{img_note}"},
+            ],
+        }
+        try:
+            response = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers=headers,
+                json=payload,
+                timeout=30,
+            )
+            if response.status_code == 200:
+                result = response.json()
+                text = result.get("choices", [{}])[0].get("message", {}).get("content", "")
+                usage = result.get("usage")
+                token_usage = (
+                    {"input": usage.get("prompt_tokens", 0), "output": usage.get("completion_tokens", 0)}
+                    if usage else None
+                )
+                return VLMResponse(
+                    text=text or "",
+                    success=True,
+                    provider=self.provider.value,
+                    model=self.model,
+                    raw_response=result,
+                    token_usage=token_usage,
+                )
+            return VLMResponse(
+                text="",
+                success=False,
+                provider=self.provider.value,
+                model=self.model,
+                error=f"Groq API error {response.status_code}: {response.text}",
+            )
+        except Exception as e:
+            return VLMResponse(
+                text="",
+                success=False,
+                provider=self.provider.value,
+                model=self.model,
+                error=f"Groq API exception: {e}",
             )
 
     def _analyze_openai(self, image: np.ndarray, prompt: str) -> VLMResponse:

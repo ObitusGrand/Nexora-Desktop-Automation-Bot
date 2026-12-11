@@ -110,7 +110,22 @@ class STTEngine:
             self._initialized = True
             print(f"Faster-Whisper model loaded: {self.model_size} ({self.compute_type})")
         except Exception as e:
-            print(f"Failed to load Whisper model: {e}")
+            if self.compute_type != "int8":
+                try:
+                    self._model = WhisperModel(
+                        self.model_size,
+                        device="cpu",
+                        compute_type="int8",
+                    )
+                    self.compute_type = "int8"
+                    self.device = "cpu"
+                    self._initialized = True
+                    print(f"Faster-Whisper model loaded with CPU int8 fallback: {self.model_size}")
+                    return
+                except Exception as fallback_err:
+                    print(f"Failed to load Whisper model (and int8 fallback): {fallback_err}")
+            else:
+                print(f"Failed to load Whisper model: {e}")
             self._initialized = True
     
     def transcribe(

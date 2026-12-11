@@ -1,0 +1,115 @@
+{
+  "skill_id": "skill_4658202193",
+  "name": "brave_workflow_8steps",
+  "description": "Learned 8-step workflow in brave.exe",
+  "process_name": "brave.exe",
+  "parameters": [],
+  "steps": [
+    {
+      "step_index": 0,
+      "action_type": "click",
+      "target_role": "Pane",
+      "target_label": "",
+      "automation_id": "view_21",
+      "coordinates": [
+        503,
+        20
+      ],
+      "value_template": "Button.left",
+      "is_parameterized": false
+    },
+    {
+      "step_index": 1,
+      "action_type": "click",
+      "target_role": "ToolBar",
+      "target_label": "Bookmarks",
+      "automation_id": "view_1025",
+      "coordinates": [
+        85,
+        91
+      ],
+      "value_template": "Button.left",
+      "is_parameterized": false
+    },
+    {
+      "step_index": 2,
+      "action_type": "click",
+      "target_role": "Pane",
+      "target_label": "",
+      "automation_id": "view_21",
+      "coordinates": [
+        755,
+        16
+      ],
+      "value_template": "Button.left",
+      "is_parameterized": false
+    },
+    {
+      "step_index": 3,
+      "action_type": "click",
+      "target_role": "Pane",
+      "target_label": "amazon.in - Brave",
+      "automation_id": "",
+      "coordinates": [
+        806,
+        185
+      ],
+      "value_template": "Button.left",
+      "is_parameterized": false
+    },
+    {
+      "step_index": 4,
+      "action_type": "click",
+      "target_role": "Pane",
+      "target_label": "",
+      "automation_id": "view_21",
+      "coordinates": [
+        999,
+        13
+      ],
+      "value_template": "Button.left",
+      "is_parameterized": false
+    },
+    {
+      "step_index": 5,
+      "action_type": "click",
+      "target_role": "Pane",
+      "target_label": "New Tab - Brave",
+      "automation_id": "",
+      "coordinates": [
+        737,
+        199
+      ],
+      "value_template": "Button.left",
+      "is_parameterized": false
+    },
+    {
+      "step_index": 6,
+      "action_type": "click",
+      "target_role": "Pane",
+      "target_label": "",
+      "automation_id": "view_21",
+      "coordinates": [
+        130,
+        6
+      ],
+      "value_template": "Button.left",
+      "is_parameterized": false
+    },
+    {
+      "step_index": 7,
+      "action_type": "click",
+      "target_role": "Pane",
+      "target_label": "NEXORA Console — Autonomous Desktop Automation - Brave",
+      "automation_id": "",
+      "coordinates": [
+        469,
+        294
+      ],
+      "value_template": "Button.left",
+      "is_parameterized": false
+    }
+  ],
+  "created_at": 1796980010.231229,
+  "source_trace_length": 8
+}
