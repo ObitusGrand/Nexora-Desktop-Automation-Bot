@@ -139,6 +139,11 @@ class TTSEngine:
         # Threading
         self._synthesis_thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()
+        self._on_playback_complete: Optional[Any] = None
+
+    def set_on_complete(self, callback: Optional[Any]) -> None:
+        """Register an optional callback invoked when background playback finishes or stops."""
+        self._on_playback_complete = callback
 
     @staticmethod
     def _resample(audio: np.ndarray, src_sr: int, dst_sr: int) -> np.ndarray:
@@ -532,37 +537,42 @@ class TTSEngine:
     def _synthesize_background(self, text: str):
         """Background synthesis thread."""
         self._playing = True
-        
-        for chunk in self.synthesize(text):
-            if self._stopped:
-                break
-            
-            if self._paused:
-                while self._paused and not self._stopped:
-                    time.sleep(0.1)
+        try:
+            for chunk in self.synthesize(text):
+                if self._stopped:
+                    break
 
-            if len(chunk.audio) == 0:
-                continue
+                if self._paused:
+                    while self._paused and not self._stopped:
+                        time.sleep(0.1)
 
-            if self.direct_playback:
+                if len(chunk.audio) == 0:
+                    continue
+
+                if self.direct_playback:
+                    try:
+                        import sounddevice as sd
+                        sd.play(chunk.audio.astype(np.float32), samplerate=chunk.sample_rate)
+                        sd.wait()
+                    except Exception as e:
+                        print(f"Direct TTS playback failed: {e}")
+                elif self._output_queue is not None:
+                    audio_out = (
+                        self._resample(chunk.audio, chunk.sample_rate, self.stream_sample_rate)
+                        if self.stream_sample_rate
+                        else chunk.audio.astype(np.float32)
+                    )
+                    try:
+                        self._output_queue.put_nowait(audio_out.tobytes())
+                    except queue.Full:
+                        pass
+        finally:
+            self._playing = False
+            if self._on_playback_complete is not None:
                 try:
-                    import sounddevice as sd
-                    sd.play(chunk.audio.astype(np.float32), samplerate=chunk.sample_rate)
-                    sd.wait()
-                except Exception as e:
-                    print(f"Direct TTS playback failed: {e}")
-            elif self._output_queue is not None:
-                audio_out = (
-                    self._resample(chunk.audio, chunk.sample_rate, self.stream_sample_rate)
-                    if self.stream_sample_rate
-                    else chunk.audio.astype(np.float32)
-                )
-                try:
-                    self._output_queue.put_nowait(audio_out.tobytes())
-                except queue.Full:
+                    self._on_playback_complete()
+                except Exception:
                     pass
-        
-        self._playing = False
     
     def stop(self):
         """Stop current synthesis/playback."""

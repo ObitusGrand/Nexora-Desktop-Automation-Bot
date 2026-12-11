@@ -20,7 +20,9 @@ if sys.platform == "win32":
 import asyncio
 import logging
 import secrets
+import threading
 import time
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -48,8 +50,62 @@ except ImportError:
 
 
 # ============================================================
-# Logging Configuration
+# Logging Configuration & Live Ring Buffer
 # ============================================================
+_server_logs: deque = deque(maxlen=500)
+_log_lock = threading.Lock()
+_log_seq = 0
+_main_loop: Optional[asyncio.AbstractEventLoop] = None
+_log_sink_tls = threading.local()
+
+
+def _record_log_entry(
+    ts: float,
+    time_str: str,
+    level: str,
+    module: str,
+    function: str,
+    line: int,
+    message_text: str,
+) -> None:
+    """Append a structured log record to the ring buffer and schedule WS broadcast."""
+    global _log_seq
+    if getattr(_log_sink_tls, "active", False):
+        return
+    _log_sink_tls.active = True
+    try:
+        with _log_lock:
+            _log_seq += 1
+            entry = {
+                "id": _log_seq,
+                "ts": ts,
+                "time": time_str,
+                "level": level,
+                "module": module,
+                "function": function,
+                "line": line,
+                "message": message_text,
+            }
+            _server_logs.append(entry)
+
+        loop = _main_loop
+        if loop is not None and not loop.is_closed() and manager.has_log_subscribers():
+            payload = {"type": "server_log", "entry": entry}
+            try:
+                running = asyncio.get_running_loop()
+                if running is loop:
+                    loop.create_task(manager.broadcast(payload))
+                else:
+                    loop.call_soon_threadsafe(lambda p=payload: loop.create_task(manager.broadcast(p)))
+            except RuntimeError:
+                try:
+                    loop.call_soon_threadsafe(lambda p=payload: loop.create_task(manager.broadcast(p)))
+                except Exception:
+                    pass
+    finally:
+        _log_sink_tls.active = False
+
+
 settings.data_path.joinpath("logs").mkdir(exist_ok=True)
 if LOGURU_AVAILABLE:
     class _InterceptHandler(logging.Handler):
@@ -64,6 +120,18 @@ if LOGURU_AVAILABLE:
                 frame = frame.f_back
                 depth += 1
             logger.opt(depth=depth, exception=record.exc_info).log(level, record.getMessage())
+
+    def _ws_log_sink(message) -> None:
+        rec = message.record
+        _record_log_entry(
+            ts=rec["time"].timestamp(),
+            time_str=rec["time"].strftime("%H:%M:%S.%f")[:-3],
+            level=rec["level"].name,
+            module=rec["name"] or "",
+            function=rec["function"] or "",
+            line=int(rec["line"] or 0),
+            message_text=rec["message"],
+        )
 
     logger.remove()
     logger.add(
@@ -80,7 +148,21 @@ if LOGURU_AVAILABLE:
         compression="zip",
         format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {name}:{function}:{line} - {message}",
     )
+    logger.add(_ws_log_sink, level="DEBUG")
     logging.basicConfig(handlers=[_InterceptHandler()], level=getattr(logging, settings.log_level, logging.INFO), force=True)
+else:
+    class _StdlibRingHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            _record_log_entry(
+                ts=record.created,
+                time_str=time.strftime("%H:%M:%S", time.localtime(record.created)) + f".{int((record.created % 1) * 1000):03d}",
+                level=record.levelname,
+                module=record.name,
+                function=record.funcName,
+                line=record.lineno,
+                message_text=record.getMessage(),
+            )
+    logging.getLogger().addHandler(_StdlibRingHandler())
 
 
 # ============================================================
@@ -101,8 +183,30 @@ class ConnectionManager:
             "connected_at": time.time(),
             "last_ping": time.time(),
             "state": AgentState.IDLE.value,
+            "logs_subscribed": False,
+            "ui_subscribed": False,
         }
         logger.info(f"Client connected: {client_id} (total: {len(self.active_connections)})")
+
+    def set_subscription(
+        self,
+        client_id: str,
+        logs: Optional[bool] = None,
+        ui_events: Optional[bool] = None,
+    ) -> None:
+        meta = self.connection_metadata.get(client_id)
+        if meta is None:
+            return
+        if logs is not None:
+            meta["logs_subscribed"] = bool(logs)
+        if ui_events is not None:
+            meta["ui_subscribed"] = bool(ui_events)
+
+    def has_ui_subscribers(self) -> bool:
+        return any(m.get("ui_subscribed") for m in self.connection_metadata.values())
+
+    def has_log_subscribers(self) -> bool:
+        return any(m.get("logs_subscribed") for m in self.connection_metadata.values())
 
     def disconnect(self, client_id: str) -> None:
         self.active_connections.pop(client_id, None)
@@ -122,17 +226,30 @@ class ConnectionManager:
         return False
 
     async def broadcast(self, message: dict) -> None:
-        """Broadcast message to all connected clients."""
+        """Broadcast message to matching connected clients."""
         disconnected = []
+        msg_type = message.get("type")
+        is_log = msg_type == "server_log"
+        is_ui_only = msg_type in {"observe_start", "observe_end", "thought_ready", "voice_tts_audio"}
         for client_id, websocket in list(self.active_connections.items()):
+            meta = self.connection_metadata.get(client_id, {})
+            if is_log and not meta.get("logs_subscribed"):
+                continue
+            if is_ui_only and not meta.get("ui_subscribed"):
+                continue
             try:
                 await websocket.send_json(message)
             except Exception as e:
-                logger.error(f"Broadcast failed for {client_id}: {e}")
+                if not is_log:
+                    logger.error(f"Broadcast failed for {client_id}: {e}")
                 disconnected.append(client_id)
 
         for client_id in disconnected:
-            self.disconnect(client_id)
+            if is_log:
+                self.active_connections.pop(client_id, None)
+                self.connection_metadata.pop(client_id, None)
+            else:
+                self.disconnect(client_id)
 
     def get_connection_count(self) -> int:
         return len(self.active_connections)
@@ -308,6 +425,16 @@ class VLMConfigRequest(BaseModel):
     api_key: Optional[str] = None
 
 
+class RuntimeConfigRequest(BaseModel):
+    log_level: Optional[str] = None
+    silero_vad_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    mouse_move_min_ms: Optional[int] = Field(default=None, ge=50, le=2000)
+    mouse_move_max_ms: Optional[int] = Field(default=None, ge=50, le=3000)
+    click_hold_ms: Optional[int] = Field(default=None, ge=10, le=500)
+    ollama_base_url: Optional[str] = None
+    whisper_model_size: Optional[str] = None
+
+
 class DemoEventRequest(BaseModel):
     action_type: str
     process_name: str
@@ -354,6 +481,16 @@ def setup_orchestrator_subscriptions(orchestrator: NexoraOrchestrator) -> None:
 
     _orchestrator_unsubscribe = orchestrator.subscribe(on_orch_event)
 
+    async def _pre_observe_overlay_wait() -> None:
+        if manager.has_ui_subscribers():
+            await asyncio.sleep(0.15)
+
+    orchestrator.set_pre_observe_hook(_pre_observe_overlay_wait)
+    orchestrator.set_tts_hooks(
+        has_ui_subscribers=manager.has_ui_subscribers,
+        tts_broadcaster=manager.broadcast,
+    )
+
     bus = orchestrator.interrupt_bus
     if not getattr(bus, "_nexora_ws_wrapped", False):
         original_set_state = bus.set_state
@@ -373,6 +510,8 @@ def setup_orchestrator_subscriptions(orchestrator: NexoraOrchestrator) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
+    global _main_loop
+    _main_loop = asyncio.get_running_loop()
     logger.info("Starting NEXORA daemon...")
     print_startup_banner()
 
@@ -397,6 +536,7 @@ async def lifespan(app: FastAPI):
     await orchestrator.interrupt_bus.set_state(AgentState.SHUTTING_DOWN)
     await orchestrator.shutdown()
     await asyncio.sleep(0.05)
+    _main_loop = None
     logger.info("NEXORA daemon stopped")
 
 
@@ -412,7 +552,16 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:8765", "http://localhost:8765", "http://127.0.0.1:1420", "http://localhost:1420"],
+    allow_origins=[
+        "http://127.0.0.1:8765",
+        "http://localhost:8765",
+        "http://127.0.0.1:1420",
+        "http://localhost:1420",
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "null",
+        "file://",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -476,23 +625,38 @@ async def get_config(token: str = Depends(verify_session_token)):
         else (settings.ollama_vlm_model if prov == "ollama"
               else ("gemini-2.5-flash" if prov == "gemini" else "claude-sonnet-4-20250514"))
     )
-    vlm_configured = bool(
-        (prov == "groq" and settings.groq_api_key and not settings.groq_api_key.startswith("your_"))
-        or (prov == "gemini" and settings.gemini_api_key and not settings.gemini_api_key.startswith("your_"))
-        or (prov == "claude" and settings.claude_api_key and not settings.claude_api_key.startswith("your_"))
-        or prov == "ollama"
-    )
+    vlm_keys_configured = {
+        "groq": bool(settings.groq_api_key and not settings.groq_api_key.startswith("your_")),
+        "gemini": bool(settings.gemini_api_key and not settings.gemini_api_key.startswith("your_")),
+        "claude": bool(settings.claude_api_key and not settings.claude_api_key.startswith("your_")),
+        "ollama": True,
+    }
+    vlm_configured = vlm_keys_configured.get(prov, False)
     return {
         "host": settings.host,
         "port": settings.port,
         "vlm_provider": prov,
         "vlm_model": vlm_model,
         "vlm_configured": vlm_configured,
+        "vlm_keys_configured": vlm_keys_configured,
+        "groq_model": settings.groq_model,
+        "ollama_base_url": settings.ollama_base_url,
+        "ollama_vlm_model": settings.ollama_vlm_model,
         "whisper_model": settings.whisper_model_size,
+        "whisper_compute_type": settings.whisper_compute_type,
         "kokoro_voice": settings.kokoro_voice,
+        "silero_vad_threshold": settings.silero_vad_threshold,
+        "paddle_ocr_lang": settings.paddle_ocr_lang,
+        "mouse_move_min_ms": settings.mouse_move_min_ms,
+        "mouse_move_max_ms": settings.mouse_move_max_ms,
+        "click_hold_ms": settings.click_hold_ms,
+        "force_cpu": settings.force_cpu,
+        "log_level": settings.log_level,
+        "data_dir": settings.data_dir,
         "cuda_available": settings.cuda_available,
         "vram_budget_gb": settings.vram_budget_gb,
         "estimated_vram_usage_gb": settings.estimated_vram_usage_gb,
+        "vram_allocations": settings.vram_allocations,
         "voice_running": orch.voice.is_running,
     }
 
@@ -512,6 +676,67 @@ async def update_vlm_config_endpoint(
         return {"success": True, **updated}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/config/runtime")
+async def update_runtime_config_endpoint(
+    req: RuntimeConfigRequest,
+    token: str = Depends(verify_session_token),
+):
+    """Update runtime logging, execution cadence, and voice threshold parameters."""
+    orch = get_orchestrator()
+    if req.log_level:
+        lvl = req.log_level.upper().strip()
+        if lvl not in {"DEBUG", "INFO", "WARNING", "ERROR"}:
+            raise HTTPException(status_code=400, detail=f"Unsupported log_level: {req.log_level}")
+        settings.log_level = lvl  # type: ignore[assignment]
+        logging.getLogger().setLevel(getattr(logging, lvl, logging.INFO))
+    if req.silero_vad_threshold is not None:
+        settings.silero_vad_threshold = req.silero_vad_threshold
+        try:
+            if hasattr(orch.voice, "vad") and hasattr(orch.voice.vad, "vad"):
+                orch.voice.vad.vad.threshold = req.silero_vad_threshold
+        except Exception:
+            pass
+    if req.mouse_move_min_ms is not None:
+        settings.mouse_move_min_ms = req.mouse_move_min_ms
+    if req.mouse_move_max_ms is not None:
+        settings.mouse_move_max_ms = max(settings.mouse_move_min_ms, req.mouse_move_max_ms)
+    if req.click_hold_ms is not None:
+        settings.click_hold_ms = req.click_hold_ms
+    if req.ollama_base_url:
+        settings.ollama_base_url = req.ollama_base_url.strip()
+        if orch.vlm_adapter:
+            orch.vlm_adapter.ollama_base_url = settings.ollama_base_url
+    if req.whisper_model_size:
+        allowed_whisper = {"tiny.en", "base.en", "small.en", "medium.en", "large-v3", "distil-large-v3"}
+        if req.whisper_model_size not in allowed_whisper:
+            raise HTTPException(status_code=400, detail=f"Unsupported whisper_model_size: {req.whisper_model_size}")
+        settings.whisper_model_size = req.whisper_model_size  # type: ignore[assignment]
+    return {"success": True, "log_level": settings.log_level, "silero_vad_threshold": settings.silero_vad_threshold}
+
+
+@app.get("/logs/recent")
+async def get_recent_logs_endpoint(
+    limit: int = Query(default=200, ge=1, le=500),
+    level: Optional[str] = Query(default=None),
+    token: str = Depends(verify_session_token),
+):
+    """Return recent buffered backend log entries for the Debug Console."""
+    with _log_lock:
+        logs = list(_server_logs)
+    if level and level.upper() != "ALL":
+        lvl = level.upper()
+        logs = [entry for entry in logs if entry.get("level") == lvl]
+    return {"logs": logs[-limit:], "total": len(_server_logs)}
+
+
+@app.delete("/logs/recent")
+async def clear_recent_logs_endpoint(token: str = Depends(verify_session_token)):
+    """Clear the in-memory backend log ring buffer."""
+    with _log_lock:
+        _server_logs.clear()
+    return {"success": True}
 
 
 @app.post("/interrupt/panic")
@@ -598,7 +823,10 @@ async def perceive_endpoint(
     token: str = Depends(verify_session_token),
 ):
     """Run an on-demand perception cycle and return fused SoM elements."""
-    return get_orchestrator().perceive_now(prompt=prompt, include_image=include_image)
+    perc = await asyncio.to_thread(get_orchestrator().perceive_now, prompt, include_image)
+    if manager.get_connection_count() > 0:
+        await manager.broadcast({"type": "perceive_result", **perc})
+    return perc
 
 
 @app.get("/vault/fields")
@@ -1013,6 +1241,19 @@ async def websocket_agent(websocket: WebSocket):
                 pong = PongMessage(server_time=time.time())
                 await websocket.send_json(pong.model_dump())
 
+            elif msg_type == "subscribe_telemetry":
+                manager.set_subscription(
+                    client_id,
+                    logs=data.get("logs"),
+                    ui_events=data.get("ui_events"),
+                )
+                meta = manager.connection_metadata.get(client_id, {})
+                await websocket.send_json({
+                    "type": "telemetry_subscribed",
+                    "logs": bool(meta.get("logs_subscribed")),
+                    "ui_events": bool(meta.get("ui_subscribed")),
+                })
+
             elif msg_type == "command":
                 cmd = CommandMessage(**data)
                 task = asyncio.create_task(_run_ws_command(cmd))
@@ -1060,23 +1301,39 @@ async def websocket_agent(websocket: WebSocket):
                 task.add_done_callback(background_tasks.discard)
 
             elif msg_type == "voice_transcript":
-                cleaned = await orchestrator.voice.process_transcript(
-                    data.get("text", ""),
-                    duration_ms=float(data.get("duration_ms", 1000.0)),
-                )
-                await websocket.send_json({
-                    "type": "voice_transcript_ack",
-                    "cleaned_text": cleaned,
-                    "dispatched": cleaned is not None,
-                })
+                async def _handle_ws_voice_transcript(payload_data: Dict[str, Any]) -> None:
+                    cleaned = await orchestrator.voice.process_transcript(
+                        payload_data.get("text", ""),
+                        duration_ms=float(payload_data.get("duration_ms", 1000.0)),
+                    )
+                    try:
+                        await websocket.send_json({
+                            "type": "voice_transcript_ack",
+                            "cleaned_text": cleaned,
+                            "dispatched": cleaned is not None,
+                        })
+                    except Exception:
+                        pass
+
+                task = asyncio.create_task(_handle_ws_voice_transcript(data))
+                background_tasks.add(task)
+                task.add_done_callback(background_tasks.discard)
 
             elif msg_type == "voice_audio":
-                res = await orchestrator.voice.process_encoded_audio(
-                    data.get("audio_b64", ""),
-                    sample_rate=int(data.get("sample_rate", 16000)),
-                    audio_format=str(data.get("format", "pcm_f32")),
-                )
-                await websocket.send_json({"type": "voice_audio_ack", **res})
+                async def _handle_ws_voice_audio(payload_data: Dict[str, Any]) -> None:
+                    res = await orchestrator.voice.process_encoded_audio(
+                        payload_data.get("audio_b64", ""),
+                        sample_rate=int(payload_data.get("sample_rate", 16000)),
+                        audio_format=str(payload_data.get("format", "pcm_f32")),
+                    )
+                    try:
+                        await websocket.send_json({"type": "voice_audio_ack", **res})
+                    except Exception:
+                        pass
+
+                task = asyncio.create_task(_handle_ws_voice_audio(data))
+                background_tasks.add(task)
+                task.add_done_callback(background_tasks.discard)
 
             elif msg_type == "voice_start":
                 ok = await orchestrator.voice.start()
@@ -1092,15 +1349,20 @@ async def websocket_agent(websocket: WebSocket):
 
             elif msg_type == "voice_speak":
                 text_to_speak = str(data.get("text", ""))
-                if data.get("play_local", True):
+                return_audio = bool(data.get("return_audio", False))
+                play_local = data.get("play_local")
+                if play_local is None:
+                    play_local = not return_audio
+                if play_local and text_to_speak:
                     orchestrator.voice.speak(text_to_speak, blocking=False)
                 audio_b64 = ""
-                if data.get("return_audio", False) and text_to_speak:
+                if return_audio and text_to_speak:
                     audio_b64 = await orchestrator.voice.synthesize_wav_b64(text_to_speak)
                 await websocket.send_json({
                     "type": "voice_tts_audio",
                     "text": text_to_speak,
                     "audio_wav_b64": audio_b64,
+                    "audio_base64": audio_b64,
                 })
 
             elif msg_type == "voice_bargein":

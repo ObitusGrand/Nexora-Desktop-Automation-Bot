@@ -69,9 +69,9 @@ class STTEngine:
     
     def __init__(
         self,
-        model_size: str = "small.en",
-        compute_type: str = "float16",
-        device: str = "auto",
+        model_size: Optional[str] = None,
+        compute_type: Optional[str] = None,
+        device: Optional[str] = None,
         language: str = "en",
     ):
         """
@@ -83,9 +83,24 @@ class STTEngine:
             device: Device to use (auto, cuda, cpu)
             language: Language code (en for English)
         """
-        self.model_size = model_size
-        self.compute_type = compute_type
-        self.device = device
+        cfg_model = "small.en"
+        cfg_compute = "int8"
+        cfg_device = "cpu"
+        try:
+            from backend.config import settings
+            cfg_model = settings.whisper_model_size or "small.en"
+            if settings.cuda_available:
+                cfg_compute = settings.whisper_compute_type or "float16"
+                cfg_device = "auto"
+            else:
+                cfg_compute = "int8"
+                cfg_device = "cpu"
+        except Exception:
+            pass
+
+        self.model_size = model_size or cfg_model
+        self.compute_type = compute_type or cfg_compute
+        self.device = device or cfg_device
         self.language = language
         
         self._model = None
@@ -128,6 +143,37 @@ class STTEngine:
                 print(f"Failed to load Whisper model: {e}")
             self._initialized = True
     
+    @staticmethod
+    def _prepare_audio(audio: np.ndarray) -> tuple[np.ndarray, float]:
+        """
+        Convert raw audio (int16 or float) into normalized contiguous 1D float32 [-1.0, 1.0].
+        Strips DC offset and gently boosts quiet microphone signals before Whisper/VAD.
+        """
+        arr = np.asarray(audio)
+        if arr.size == 0:
+            return np.zeros(0, dtype=np.float32), 0.0
+
+        arr = arr.reshape(-1)
+        if np.issubdtype(arr.dtype, np.floating):
+            f32 = arr.astype(np.float32)
+        else:
+            max_val = float(np.iinfo(arr.dtype).max) if np.issubdtype(arr.dtype, np.integer) else 32768.0
+            f32 = arr.astype(np.float32) / max(1.0, max_val)
+
+        # Replace NaN/Inf and remove DC bias from soundcard/browser inputs
+        f32 = np.nan_to_num(f32, nan=0.0, posinf=1.0, neginf=-1.0)
+        if len(f32) > 0:
+            f32 = f32 - float(np.mean(f32))
+
+        peak = float(np.max(np.abs(f32))) if len(f32) > 0 else 0.0
+        if 0.004 < peak < 0.35:
+            gain = min(12.0, 0.5 / peak)
+            f32 = f32 * gain
+
+        f32 = np.clip(f32, -1.0, 1.0).astype(np.float32)
+        rms = float(np.sqrt(np.mean(f32 ** 2))) if len(f32) > 0 else 0.0
+        return np.ascontiguousarray(f32), rms
+
     def transcribe(
         self,
         audio: np.ndarray,
@@ -164,28 +210,56 @@ class STTEngine:
             )
         
         try:
-            # Transcribe
+            prepared_audio, rms = self._prepare_audio(audio)
+            if len(prepared_audio) == 0:
+                return TranscriptionResult(
+                    text="",
+                    raw_text="",
+                    language=self.language,
+                    segments=[],
+                    duration_ms=(time.time() - start_time) * 1000,
+                    is_backchannel=False,
+                    filler_count=0,
+                    confidence=0.0,
+                )
+
+            vad_params = {
+                "threshold": 0.35,
+                "min_speech_duration_ms": 150,
+                "min_silence_duration_ms": 600,
+            }
             segments, info = self._model.transcribe(
-                audio,
+                prepared_audio,
                 beam_size=beam_size,
                 language=self.language,
                 vad_filter=vad_filter,
-                vad_parameters={"min_silence_duration_ms": 500},
+                vad_parameters=vad_params,
             )
-            
-            # Collect segments
-            segment_list = []
-            raw_text = ""
-            for segment in segments:
-                segment_list.append({
-                    'start': segment.start,
-                    'end': segment.end,
-                    'text': segment.text,
-                    'avg_logprob': segment.avg_logprob,
-                })
-                raw_text += segment.text + " "
-            
-            raw_text = raw_text.strip()
+
+            def _collect(segs):
+                items = []
+                txt = ""
+                for segment in segs:
+                    items.append({
+                        'start': segment.start,
+                        'end': segment.end,
+                        'text': segment.text,
+                        'avg_logprob': segment.avg_logprob,
+                    })
+                    txt += segment.text + " "
+                return items, txt.strip()
+
+            segment_list, raw_text = _collect(segments)
+
+            # Retry without Whisper's internal Silero filter when signal clearly contains energy
+            if not raw_text and vad_filter and rms > 0.008:
+                segments, info = self._model.transcribe(
+                    prepared_audio,
+                    beam_size=beam_size,
+                    language=self.language,
+                    vad_filter=False,
+                )
+                segment_list, raw_text = _collect(segments)
             
             # Strip fillers
             cleaned_text, filler_count = self._strip_fillers(raw_text)

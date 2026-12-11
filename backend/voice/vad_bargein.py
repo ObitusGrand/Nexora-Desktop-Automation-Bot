@@ -109,13 +109,17 @@ class SileroVAD:
         """
         Fallback energy-based VAD when Silero is not available.
         
-        Returns speech probability based on RMS energy.
+        Returns speech probability based on RMS energy (supports both int16 and float32).
         """
         if len(audio_chunk) == 0:
             return 0.0
         
-        # Compute RMS energy
-        rms = np.sqrt(np.mean(audio_chunk.astype(np.float64) ** 2))
+        # Compute RMS energy scaled to int16 range
+        arr = np.asarray(audio_chunk)
+        if np.issubdtype(arr.dtype, np.floating):
+            rms = float(np.sqrt(np.mean(arr.astype(np.float64) ** 2))) * 32768.0
+        else:
+            rms = float(np.sqrt(np.mean(arr.astype(np.float64) ** 2)))
         
         # Normalize to 0-1 range (rough heuristic)
         # Typical speech RMS is 1000-5000, silence is <100
@@ -197,6 +201,11 @@ class SileroVAD:
         self._consecutive_speech_frames = 0
         self._consecutive_silence_frames = 0
         self._current_state = VADState.SILENCE
+        if self._model is not None and hasattr(self._model, "reset_states"):
+            try:
+                self._model.reset_states()
+            except Exception:
+                pass
 
 
 class BargeInController:
@@ -256,9 +265,10 @@ class BargeInController:
         if not self.tts_playing:
             return False  # No echo concern when TTS not playing
         
-        # Compute RMS energy
-        rms = np.sqrt(np.mean(audio_chunk.astype(np.float64) ** 2))
-        normalized_rms = rms / 32768.0  # Normalize to 0-1
+        # Compute normalized RMS energy [0..1] for both float32 and int16
+        arr = np.asarray(audio_chunk)
+        rms = float(np.sqrt(np.mean(arr.astype(np.float64) ** 2))) if arr.size else 0.0
+        normalized_rms = rms if np.issubdtype(arr.dtype, np.floating) else rms / 32768.0
         
         # If below ducking threshold, likely echo
         return normalized_rms < self.ducking_threshold

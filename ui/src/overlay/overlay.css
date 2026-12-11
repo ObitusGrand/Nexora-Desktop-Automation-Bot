@@ -1,0 +1,277 @@
+/* Apple-Inspired Minimalistic Glassmorphic Overlay Theme
+   Surface: Neutral frosted dark glass (no blue/purple AI gradients)
+   Edge Hue: Sampled directly from nexora_logo (#497598 / #5d8fb8 / #9cc8e3)
+*/
+
+:root {
+  --nx-logo-deep: #2d5373;
+  --nx-logo-mid: #497598;
+  --nx-logo-steel: #5d8fb8;
+  --nx-logo-ice: #8cb8d6;
+  --nx-logo-highlight: #9cc8e3;
+  --nx-apple-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", system-ui, sans-serif;
+}
+
+body.overlay-body {
+  font-family: var(--nx-apple-sans);
+  letter-spacing: -0.008em;
+}
+
+/* Neutral frosted Apple glass pill with logo-colored luminous rim */
+.apple-glass-pill {
+  position: relative;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(34, 37, 43, 0.72) 0%,
+      rgba(20, 22, 26, 0.78) 55%,
+      rgba(16, 18, 22, 0.82) 100%
+    );
+  backdrop-filter: blur(44px) saturate(185%);
+  -webkit-backdrop-filter: blur(44px) saturate(185%);
+  border: 1px solid rgba(140, 184, 214, 0.24);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.44),
+    0 0 15px rgba(93, 143, 184, 0.22),
+    0 0 3px rgba(156, 200, 227, 0.2),
+    inset 0 1px 0 rgba(214, 234, 248, 0.24),
+    inset 0 0 14px rgba(93, 143, 184, 0.12);
+}
+
+/* Neutral frosted Apple glass panel (drawer, lightbox, guardrails) */
+.apple-glass-panel {
+  position: relative;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(28, 31, 37, 0.78) 0%,
+      rgba(17, 19, 23, 0.84) 100%
+    );
+  backdrop-filter: blur(44px) saturate(185%);
+  -webkit-backdrop-filter: blur(44px) saturate(185%);
+  border: 1px solid rgba(140, 184, 214, 0.22);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.5),
+    0 0 16px rgba(93, 143, 184, 0.2),
+    0 0 3px rgba(156, 200, 227, 0.16),
+    inset 0 1px 0 rgba(214, 234, 248, 0.2),
+    inset 0 0 16px rgba(93, 143, 184, 0.1);
+}
+
+/* Masked 1px directional metallic-glass rim matching nexora_logo edge colors */
+.apple-glass-pill::before,
+.apple-glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(156, 200, 227, 0.58) 0%,
+    rgba(93, 143, 184, 0.3) 34%,
+    rgba(73, 117, 152, 0.2) 68%,
+    rgba(140, 184, 214, 0.44) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.apple-glass-panel.apple-guard-amber::before {
+  background: linear-gradient(
+    135deg,
+    rgba(251, 191, 36, 0.55) 0%,
+    rgba(156, 200, 227, 0.26) 55%,
+    rgba(245, 158, 11, 0.4) 100%
+  );
+}
+
+.apple-glass-panel.apple-guard-rose::before {
+  background: linear-gradient(
+    135deg,
+    rgba(248, 113, 113, 0.62) 0%,
+    rgba(156, 200, 227, 0.22) 55%,
+    rgba(239, 68, 68, 0.45) 100%
+  );
+}
+
+/* Sleek Apple rim light sweep during active work */
+.apple-activity-beam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34%;
+  height: 1.5px;
+  border-radius: 99px;
+  pointer-events: none;
+  z-index: 3;
+  animation: beamSlide 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Minimalistic Apple frosted circular icon & capsule buttons */
+.apple-icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(235, 240, 247, 0.74);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.apple-icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(156, 200, 227, 0.34);
+  color: #ffffff;
+}
+
+.apple-icon-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.apple-icon-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.apple-icon-btn.ghost {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border-color: transparent;
+  color: rgba(235, 240, 247, 0.58);
+}
+
+.apple-icon-btn.ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.apple-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: rgba(241, 245, 249, 0.9);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.apple-pill-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(156, 200, 227, 0.36);
+  color: #ffffff;
+}
+
+.apple-pill-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.apple-pill-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.apple-pill-btn.sm {
+  height: 27px;
+  padding: 0 10px;
+  font-size: 0.7rem;
+}
+
+.apple-pill-btn.active {
+  background: rgba(93, 143, 184, 0.24);
+  border-color: rgba(156, 200, 227, 0.42);
+  color: #f0f7fc;
+}
+
+.apple-pill-btn.danger {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.36);
+  color: #fecaca;
+}
+
+.apple-pill-btn.danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #ffffff;
+}
+
+.apple-pill-btn.ok {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #d1fae5;
+}
+
+.apple-pill-btn.ok:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.3);
+  border-color: rgba(52, 211, 153, 0.58);
+  color: #ffffff;
+}
+
+.apple-send-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(196, 223, 238, 0.38);
+  background: linear-gradient(180deg, #749db9 0%, #497598 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(73, 117, 152, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+}
+
+.apple-send-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.apple-send-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.apple-send-btn:disabled {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.32);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.apple-divider {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+  margin: 0 1px;
+}
+
+.apple-overlay-input::placeholder {
+  color: rgba(226, 232, 240, 0.42);
+}

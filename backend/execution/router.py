@@ -235,7 +235,7 @@ class ExecutionRouter:
 
     def _parse_site_search(self, task: str) -> Optional[dict]:
         """Parse single-intent web/site search queries into direct search URLs."""
-        text = task.strip()
+        text = re.sub(r'[.!?]+$', '', task.strip()).strip()
         if not text or self.POST_SEARCH_ACTION_RE.search(text):
             return None
 
@@ -327,6 +327,7 @@ class ExecutionRouter:
         Returns:
             RoutingDecision with channel, confidence, reason, and parameters
         """
+        task = re.sub(r'[.!?]+$', '', task.strip()).strip()
         task_lower = task.lower()
         context = context or {}
 

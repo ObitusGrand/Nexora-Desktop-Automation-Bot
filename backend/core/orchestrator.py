@@ -60,11 +60,16 @@ class NexoraOrchestrator:
 
     FORM_AUTOFILL_PATTERNS = (
         "fill out this form",
+        "fill out the form",
         "fill this form",
         "fill the form",
+        "fill out form",
+        "fill form",
         "autofill",
         "auto-fill",
+        "auto fill",
         "complete this form",
+        "complete the form",
     )
 
     COMPOUND_MARKERS = (" then ", " and then ", ", then ", " after ", ";", " next ", " followed by ", " -> ")
@@ -95,6 +100,7 @@ class NexoraOrchestrator:
         pattern_miner: Optional[PatternMiner] = None,
         state_machine: Optional[StateMachine] = None,
         confirmation_timeout_s: float = 120.0,
+        pre_observe_hook: Optional[Callable[[], Any]] = None,
     ):
         self.interrupt_bus = interrupt_bus or create_interrupt_bus()
         self.guardrails = guardrails or Guardrails()
@@ -217,6 +223,7 @@ class NexoraOrchestrator:
             interrupt_bus=self.interrupt_bus,
             on_event=self._emit_event,
             confirmation_handler=self._handle_confirmation_request,
+            pre_observe_hook=pre_observe_hook,
         )
 
         # Runtime state
@@ -224,12 +231,28 @@ class NexoraOrchestrator:
         self._shutting_down = False
         self._subscribers: List[Callable[[Dict[str, Any]], Any]] = []
         self._pending_confirmations: Dict[str, PendingConfirmation] = {}
+        self._pending_submit_actions: Dict[str, Dict[str, Any]] = {}
+        self._has_ui_subscribers: Optional[Callable[[], bool]] = None
+        self._tts_broadcaster: Optional[Callable[[Dict[str, Any]], Any]] = None
         self._active_task: Optional[asyncio.Task] = None
         self._active_command: Optional[str] = None
         self._task_history: List[Dict[str, Any]] = []
         self._scheduled_commands: Dict[str, str] = {}
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._interrupt_unsubscribe: Optional[Callable[[], None]] = None
+
+    def set_pre_observe_hook(self, hook: Optional[Callable[[], Any]]) -> None:
+        """Attach a pre-observe hook (e.g., to let desktop overlay hide before capture)."""
+        self.state_machine._pre_observe_hook = hook
+
+    def set_tts_hooks(
+        self,
+        has_ui_subscribers: Optional[Callable[[], bool]] = None,
+        tts_broadcaster: Optional[Callable[[Dict[str, Any]], Any]] = None,
+    ) -> None:
+        """Attach optional UI-subscriber check and async TTS audio broadcaster."""
+        self._has_ui_subscribers = has_ui_subscribers
+        self._tts_broadcaster = tts_broadcaster
 
     def subscribe(self, callback: Callable[[Dict[str, Any]], Any]) -> Callable[[], None]:
         """Subscribe to orchestrator lifecycle/UI events."""
@@ -376,7 +399,7 @@ class NexoraOrchestrator:
 
     async def _handle_confirmation_request(self, payload: Dict[str, Any]) -> bool:
         """Pause task execution until the user approves/denies via UI or API."""
-        request_id = f"conf_{secrets.token_hex(6)}"
+        request_id = payload.get("request_id") or f"conf_{secrets.token_hex(6)}"
         loop = asyncio.get_running_loop()
         future: asyncio.Future = loop.create_future()
         pending = PendingConfirmation(request_id=request_id, payload=payload, future=future)
@@ -385,6 +408,8 @@ class NexoraOrchestrator:
         await self._emit_event({
             "type": "confirm_required",
             "request_id": request_id,
+            "risk_level": payload.get("risk_level", "confirm"),
+            "guardrail_reason": payload.get("guardrail_reason") or payload.get("reason", ""),
             "timestamp": time.time(),
             **payload,
         })
@@ -405,23 +430,57 @@ class NexoraOrchestrator:
             self._pending_confirmations.pop(request_id, None)
 
     async def resolve_confirmation(self, request_id: str, approved: bool) -> bool:
-        """Resolve a pending guardrail confirmation request."""
+        """Resolve a pending guardrail confirmation request or deferred form submission."""
         pending = self._pending_confirmations.get(request_id)
-        if not pending or pending.future.done():
+        if pending and not pending.future.done():
+            pending.future.set_result(approved)
+            await self._emit_event({
+                "type": "confirm_resolved",
+                "request_id": request_id,
+                "approved": approved,
+                "timestamp": time.time(),
+            })
+            return True
+
+        submit_req = self._pending_submit_actions.pop(request_id, None)
+        if submit_req is None:
             return False
 
-        pending.future.set_result(approved)
+        clicked = False
+        if approved:
+            try:
+                selector = submit_req.get("selector")
+                center = submit_req.get("center")
+                if selector and self.browser_ghost and self.browser_ghost._connected:
+                    clicked = bool(await self.browser_ghost.click(selector))
+                elif center and len(center) >= 2:
+                    self.mouse.click_at(int(center[0]), int(center[1]))
+                    clicked = True
+            except Exception as e:
+                logger.warning(f"Deferred form submit failed: {e}")
+
         await self._emit_event({
             "type": "confirm_resolved",
             "request_id": request_id,
             "approved": approved,
+            "action_type": "submit",
+            "target_label": submit_req.get("target_label", "Submit"),
+            "executed": clicked,
             "timestamp": time.time(),
+        })
+        await self._emit_event({
+            "type": "step_complete",
+            "iteration": 1,
+            "action": "submit",
+            "success": bool(clicked or not approved),
+            "verified": True,
+            "details": "Submitted form after user approval." if approved else "Form submission cancelled by user.",
         })
         return True
 
     def get_pending_confirmations(self) -> List[Dict[str, Any]]:
         """List all open confirmation prompts."""
-        return [
+        items = [
             {
                 "request_id": p.request_id,
                 "created_at": p.created_at,
@@ -429,12 +488,39 @@ class NexoraOrchestrator:
             }
             for p in self._pending_confirmations.values()
         ]
+        for req_id, payload in self._pending_submit_actions.items():
+            items.append({
+                "request_id": req_id,
+                "created_at": payload.get("created_at", time.time()),
+                **payload,
+            })
+        return items
+
+    @staticmethod
+    def _clean_command_text(command: str) -> str:
+        """Normalize incoming command text by stripping wake prefixes and trailing sentence punctuation."""
+        text = re.sub(r"^\s*(?:hey\s+)?nexora[,:\s]+", "", str(command or "").strip(), flags=re.IGNORECASE)
+        text = re.sub(r"[.!?]+$", "", text.strip()).strip()
+        return text
 
     def _is_form_autofill_command(self, command: str, payload: Dict[str, Any]) -> bool:
         if payload.get("mode") == "autofill":
             return True
-        lower = command.lower().strip()
-        return any(pat in lower for pat in self.FORM_AUTOFILL_PATTERNS)
+        cleaned = self._clean_command_text(command).lower()
+        # Any external navigation ("open url/chrome and ...") goes through StateMachine first
+        has_external_nav = bool(
+            re.search(r"\b(?:open|launch|go\s+to|navigate\s+to|visit)\b|https?://", cleaned)
+        )
+        if has_external_nav:
+            return False
+        if any(pat in cleaned for pat in self.FORM_AUTOFILL_PATTERNS):
+            return True
+        if re.search(
+            r"\b(?:fill(?:\s+out)?|complete|populate|submit)\b.*\b(?:form|fields?)\b",
+            cleaned,
+        ):
+            return True
+        return False
 
     CHAIN_SPLIT_RE = re.compile(
         r"\s*(?:;|->|,\s*then\s+|\s+and\s+then\s+|\s+then\s+|\s+followed\s+by\s+|\s+next\s+"
@@ -455,6 +541,7 @@ class NexoraOrchestrator:
         Parse simple chained OS/URL/keyboard commands into deterministic steps
         so they execute with 0 LLM tokens. Returns None if any clause needs visual UI.
         """
+        command = self._clean_command_text(command)
         if self._is_pure_direct_os_command(command):
             return None
 
@@ -531,6 +618,25 @@ class NexoraOrchestrator:
 
         return steps
 
+    async def _emit_guardrail_blocked(
+        self,
+        command: str,
+        action_type: str,
+        reason: str,
+        task_id: str,
+    ) -> None:
+        """Broadcast a dedicated guardrail_blocked event for UI alerting."""
+        await self._emit_event({
+            "type": "guardrail_blocked",
+            "task_id": task_id,
+            "action_type": action_type,
+            "command": command,
+            "reason": reason,
+            "guardrail_reason": reason,
+            "risk_level": "blocked",
+            "timestamp": time.time(),
+        })
+
     async def _execute_deterministic_chain(self, task_id: str, command: str, steps: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Execute a validated deterministic multi-step chain with 0 LLM calls."""
         await self.interrupt_bus.set_state(BusAgentState.ACTING)
@@ -545,7 +651,14 @@ class NexoraOrchestrator:
             val = step["value"]
             assessment = self.guardrails.assess_action(action_type=act, value=str(val))
             if assessment.level == RiskLevel.BLOCKED:
-                return {"task_id": task_id, "status": "blocked", "command": command, "message": assessment.reason}
+                await self._emit_guardrail_blocked(command, act, assessment.reason, task_id)
+                return {
+                    "task_id": task_id,
+                    "status": "blocked",
+                    "command": command,
+                    "guardrail_reason": assessment.reason,
+                    "message": assessment.reason,
+                }
 
             ok = True
             if act == "open_app":
@@ -591,6 +704,7 @@ class NexoraOrchestrator:
             "command": command,
             "channel": "direct_chain",
             "reason": f"Executed {len(executed)}-step deterministic chain (0 LLM tokens)",
+            "message": f"Completed {len(executed)} step(s) for '{command}'.",
             "details": executed,
         }
 
@@ -631,23 +745,34 @@ class NexoraOrchestrator:
         })
 
         async def _run() -> Dict[str, Any]:
+            cleaned_command = self._clean_command_text(command) or command
+
             # Check guardrails at top-level command string
-            top_risk = self.guardrails.assess_action(action_type=command.split()[0] if command.split() else "command", value=command)
+            top_action = cleaned_command.split()[0] if cleaned_command.split() else "command"
+            top_risk = self.guardrails.assess_action(action_type=top_action, value=cleaned_command)
             if top_risk.level == RiskLevel.BLOCKED:
+                await self._emit_guardrail_blocked(command, top_action, top_risk.reason, task_id)
                 return {
                     "status": "blocked",
                     "task_id": task_id,
                     "command": command,
+                    "guardrail_reason": top_risk.reason,
                     "message": top_risk.reason,
                 }
 
             # 1. Intelligent Form Autofill fast-path
-            if self._is_form_autofill_command(command, payload):
+            if self._is_form_autofill_command(cleaned_command, payload):
                 await self.interrupt_bus.set_state(BusAgentState.ACTING)
                 autofill_result = await self.state_machine.execute_form_autofill(
                     custom_fields=payload.get("fields"),
                     auto_submit=bool(payload.get("auto_submit", False)),
                 )
+                confirm_req = autofill_result.get("confirm_request")
+                if isinstance(confirm_req, dict) and confirm_req.get("request_id"):
+                    self._pending_submit_actions[confirm_req["request_id"]] = {
+                        "created_at": time.time(),
+                        **confirm_req,
+                    }
                 return {
                     "task_id": task_id,
                     "command": command,
@@ -656,29 +781,33 @@ class NexoraOrchestrator:
                 }
 
             # 2. Direct OS & Direct Web/URL single-step fast-path (<10ms, 0 LLM tokens)
-            decision = self.router.classify(command, context=payload.get("context"))
+            decision = self.router.classify(cleaned_command, context=payload.get("context"))
             if (
                 decision.channel == ExecutionChannel.DIRECT_OS
                 and decision.confidence >= 0.85
-                and self._is_pure_direct_os_command(command)
+                and self._is_pure_direct_os_command(cleaned_command)
                 and decision.parameters
             ):
                 await self.interrupt_bus.set_state(BusAgentState.ACTING)
                 action = decision.parameters.get("action")
                 ok = False
                 details: Dict[str, Any] = {}
+                direct_message = decision.reason
                 if action == "open" and "folder" in decision.parameters:
                     folder = decision.parameters["folder"]
                     ok = self.os_commands.open_folder(folder)
                     details = {"folder": folder}
+                    direct_message = f"Opened {folder} folder."
                 elif action == "launch" and "app" in decision.parameters:
                     app = decision.parameters["app"]
                     ok = self.os_commands.launch_app(app)
                     details = {"app": app}
+                    direct_message = f"Opened {app}."
                 elif action == "search" and "query" in decision.parameters:
                     matches = self.os_commands.search_files(decision.parameters["query"])
                     ok = True
                     details = {"matches": [str(p) for p in matches]}
+                    direct_message = f"Found {len(matches)} matching file(s)."
                 if ok:
                     return {
                         "task_id": task_id,
@@ -686,20 +815,21 @@ class NexoraOrchestrator:
                         "command": command,
                         "channel": ExecutionChannel.DIRECT_OS.value,
                         "reason": decision.reason,
+                        "message": direct_message,
                         "details": details,
                     }
 
             if (
                 decision.channel == ExecutionChannel.BROWSER_DOM
                 and decision.confidence >= 0.85
-                and (self._is_pure_direct_os_command(command) or decision.parameters.get("fast_path"))
+                and (self._is_pure_direct_os_command(cleaned_command) or decision.parameters.get("fast_path"))
                 and decision.parameters.get("action") == "open_url"
                 and decision.parameters.get("url")
             ):
                 await self.interrupt_bus.set_state(BusAgentState.ACTING)
                 url = decision.parameters["url"]
                 ok = False
-                if self.browser_ghost and self.browser_ghost._connected and "new tab" not in command.lower():
+                if self.browser_ghost and self.browser_ghost._connected and "new tab" not in cleaned_command.lower():
                     ok = await self.browser_ghost.navigate(url)
                 if not ok:
                     ok = bool(self.os_commands.open_url(url))
@@ -712,23 +842,37 @@ class NexoraOrchestrator:
                         "verified": True,
                         "details": f"direct_web: {url}",
                     })
+                    site = decision.parameters.get("site")
+                    query = decision.parameters.get("query")
+                    web_msg = (
+                        f"Searched {site} for {query}."
+                        if site and query
+                        else f"Opened {url}."
+                    )
                     return {
                         "task_id": task_id,
                         "status": "complete",
                         "command": command,
                         "channel": ExecutionChannel.BROWSER_DOM.value,
                         "reason": decision.reason,
+                        "message": web_msg,
                         "details": {"url": url},
                     }
 
             # 2b. Zero-token deterministic chained fast-path (e.g. "open calc and input 7789")
-            chain_steps = self._try_parse_deterministic_chain(command)
+            chain_steps = self._try_parse_deterministic_chain(cleaned_command)
             if chain_steps:
                 return await self._execute_deterministic_chain(task_id, command, chain_steps)
 
             # 3. Autonomous Observe-Think-Act-Verify loop
             await self.interrupt_bus.set_state(BusAgentState.OBSERVING)
-            sm_result = await self.state_machine.execute_task(command)
+            sm_result = await self.state_machine.execute_task(cleaned_command)
+            confirm_req = sm_result.get("confirm_request")
+            if isinstance(confirm_req, dict) and confirm_req.get("request_id"):
+                self._pending_submit_actions[confirm_req["request_id"]] = {
+                    "created_at": time.time(),
+                    **confirm_req,
+                }
             return {
                 "task_id": task_id,
                 "command": command,
@@ -752,6 +896,20 @@ class NexoraOrchestrator:
             await self.interrupt_bus.set_state(BusAgentState.IDLE)
 
         result["duration_ms"] = (time.time() - started_at) * 1000
+        result["source"] = source
+        result["speak_result"] = bool(payload.get("speak_result"))
+        if not result.get("message"):
+            result["message"] = (
+                result.get("final_message")
+                or result.get("error")
+                or result.get("reason")
+                or f"Task {result.get('status', 'finished')}."
+            )
+
+        wants_voice_reply = bool(payload.get("speak_result") and self.voice is not None)
+        ui_active = bool(self._has_ui_subscribers and self._has_ui_subscribers() and self._tts_broadcaster)
+        result["tts_dispatched"] = wants_voice_reply
+
         self._task_history.append(result)
         if len(self._task_history) > 50:
             self._task_history = self._task_history[-50:]
@@ -762,14 +920,63 @@ class NexoraOrchestrator:
             **result,
         })
 
-        if payload.get("speak_result") and self.voice is not None:
-            summary = result.get("message") or f"Task {result.get('status', 'finished')}."
-            try:
-                self.voice.speak(str(summary), blocking=False)
-            except Exception:
-                pass
+        if wants_voice_reply:
+            summary = self._format_spoken_summary(result)
+            if ui_active:
+                asyncio.create_task(self._broadcast_voice_reply(summary))
+            else:
+                try:
+                    self.voice.speak(summary, blocking=False)
+                except Exception:
+                    pass
 
         return result
+
+    @staticmethod
+    def _format_spoken_summary(result: Dict[str, Any]) -> str:
+        """Build a concise, natural spoken summary from a task result dictionary."""
+        raw = (
+            result.get("message")
+            or result.get("final_message")
+            or result.get("error")
+            or f"Task {result.get('status', 'finished')}."
+        )
+        text = re.sub(r"https?://\S+", "the webpage", str(raw))
+        text = re.sub(r"[*_`#>\[\]]+", " ", text)
+        text = re.sub(r"\s+", " ", text).strip()
+        if len(text) > 260:
+            text = text[:257].rsplit(" ", 1)[0] + "..."
+        return text or "Done."
+
+    async def _broadcast_voice_reply(self, summary: str) -> None:
+        """Synthesize voice output WAV asynchronously and broadcast it to UI clients."""
+        wav_b64 = ""
+        try:
+            if self.voice is not None and hasattr(self.voice, "synthesize_wav_b64"):
+                wav_b64 = await self.voice.synthesize_wav_b64(summary)
+        except Exception as e:
+            logger.debug(f"Async voice reply synthesis failed: {e}")
+
+        if self._tts_broadcaster is not None:
+            try:
+                await self._tts_broadcaster({
+                    "type": "voice_tts_audio",
+                    "text": summary,
+                    "audio_wav_b64": wav_b64,
+                    "audio_base64": wav_b64,
+                    "format": "wav",
+                    "source": "voice_reply",
+                    "timestamp": time.time(),
+                })
+                return
+            except Exception as e:
+                logger.debug(f"TTS broadcast failed, falling back to local speak: {e}")
+
+        try:
+            if self.voice is not None:
+                self.voice.speak(summary, blocking=False)
+        except Exception:
+            pass
 
     async def cancel_active_task(self, reason: str = "User cancelled task") -> bool:
         """Interrupt and cancel the currently running task, if any."""

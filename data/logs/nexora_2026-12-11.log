@@ -724,3 +724,1016 @@
 2026-12-11 15:25:42.435 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
 2026-12-11 15:25:42.435 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
 2026-12-11 15:25:42.486 | INFO     | backend.main:lifespan:400 - NEXORA daemon stopped
+2026-12-11 21:57:10.407 | INFO     | backend.main:lifespan:482 - Starting NEXORA daemon...
+2026-12-11 21:57:10.410 | WARNING  | backend.main:lifespan:488 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 21:57:10.419 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:57:10.420 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:57:10.420 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:57:10.421 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:57:10.421 | INFO     | backend.main:lifespan:494 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 21:57:10.421 | INFO     | backend.main:lifespan:495 - Web console: http://127.0.0.1:8765/
+2026-12-11 21:57:10.421 | INFO     | backend.main:lifespan:496 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 21:57:10.421 | INFO     | backend.main:lifespan:497 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 21:57:10.421 | INFO     | backend.main:lifespan:498 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 21:57:10.425 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.430 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.432 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/tasks/status "HTTP/1.1 401 Unauthorized"
+2026-12-11 21:57:10.440 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/tasks/execute "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.443 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/vault/fields "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.446 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/vault/fields "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.451 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/capture "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.453 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/vault/proposals/prop_027baaa67864 "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.458 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/perceive "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.461 | INFO     | logging:callHandlers:1737 - Task registered: t1 (interval)
+2026-12-11 21:57:10.461 | INFO     | logging:callHandlers:1737 - Added job "NexoraOrchestrator.schedule_command_task.<locals>._job" to job store "default"
+2026-12-11 21:57:10.461 | INFO     | logging:callHandlers:1737 - Scheduled task: t1 (interval)
+2026-12-11 21:57:10.462 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/scheduler/tasks "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.464 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/scheduler/tasks "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.466 | INFO     | logging:callHandlers:1737 - Removed job t1
+2026-12-11 21:57:10.466 | INFO     | logging:callHandlers:1737 - Task unregistered: t1
+2026-12-11 21:57:10.466 | INFO     | logging:callHandlers:1737 - Unscheduled task: t1
+2026-12-11 21:57:10.467 | INFO     | logging:callHandlers:1737 - HTTP Request: DELETE http://testserver/scheduler/tasks/t1 "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.479 | INFO     | logging:callHandlers:1737 - EventRecorder started (session=test_api_sess)
+2026-12-11 21:57:10.480 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/recording/start?session_id=test_api_sess "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.483 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.486 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.488 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.490 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.493 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.496 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.499 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.501 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.504 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.507 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.510 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.558 | INFO     | logging:callHandlers:1737 - Detected repetitive pattern: 4 steps x3 (hash=e694867f6ce3a387, skill=explorer_workflow_4steps)
+2026-12-11 21:57:10.563 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.568 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/skill_proposals/skillprop_aa9f858cd9 "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.572 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/skills/skill_1a8b7fd8f6/replay "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.575 | INFO     | logging:callHandlers:1737 - EventRecorder stopped
+2026-12-11 21:57:10.576 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/recording/stop "HTTP/1.1 200 OK"
+2026-12-11 21:57:10.577 | INFO     | backend.main:lifespan:502 - Shutting down NEXORA daemon...
+2026-12-11 21:57:10.578 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:57:10.578 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:57:10.578 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:57:10.578 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:57:10.578 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:57:10.579 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:57:10.579 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:57:10.630 | INFO     | backend.main:lifespan:507 - NEXORA daemon stopped
+2026-12-11 21:57:10.643 | INFO     | backend.main:lifespan:482 - Starting NEXORA daemon...
+2026-12-11 21:57:10.644 | WARNING  | backend.main:lifespan:488 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 21:57:10.652 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:57:10.653 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:57:10.653 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:57:10.654 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:57:10.654 | INFO     | backend.main:lifespan:494 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 21:57:10.654 | INFO     | backend.main:lifespan:495 - Web console: http://127.0.0.1:8765/
+2026-12-11 21:57:10.654 | INFO     | backend.main:lifespan:496 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 21:57:10.654 | INFO     | backend.main:lifespan:497 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 21:57:10.654 | INFO     | backend.main:lifespan:498 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 21:57:10.657 | INFO     | backend.main:connect:187 - Client connected: 8d2b94d22b9b9a30 (total: 1)
+2026-12-11 21:57:10.659 | INFO     | backend.main:disconnect:192 - Client disconnected: 8d2b94d22b9b9a30 (total: 0)
+2026-12-11 21:57:10.660 | INFO     | backend.main:lifespan:502 - Shutting down NEXORA daemon...
+2026-12-11 21:57:10.660 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:57:10.660 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:57:10.660 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:57:10.661 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:57:10.661 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:57:10.661 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:57:10.662 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:57:10.712 | INFO     | backend.main:lifespan:507 - NEXORA daemon stopped
+2026-12-11 21:57:10.768 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:57:10.769 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:57:10.770 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:57:10.779 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:57:10.798 | INFO     | logging:callHandlers:1737 - Starting task: click login on youtube.com
+2026-12-11 21:57:10.798 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 21:57:12.006 | INFO     | logging:callHandlers:1737 - Step 1 navigate val="https://www.youtube.com" -> success=True verified=True (navigate succeeded) | thought=Open youtube
+2026-12-11 21:57:12.108 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 21:57:12.110 | WARNING  | logging:callHandlers:1737 - Already opened youtube.com; interact with the open page or finish
+2026-12-11 21:57:12.110 | INFO     | logging:callHandlers:1737 - Step 2 navigate val="youtube.com" -> success=False verified=False (Already opened youtube.com; interact with the open page or finish) | thought=Try opening again
+2026-12-11 21:57:12.111 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.NAVIGATE (Already opened youtube.com; interact with the open page or finish)
+2026-12-11 21:57:12.212 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 21:57:12.213 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 21:57:12.215 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:57:12.217 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:57:12.217 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:57:12.218 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:57:12.218 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:57:12.218 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:57:12.218 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:57:12.240 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:57:12.241 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:57:12.243 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:57:12.243 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:57:12.899 | INFO     | logging:callHandlers:1737 - Starting task: open calc and click the equals button
+2026-12-11 21:57:12.899 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 21:57:14.102 | INFO     | logging:callHandlers:1737 - Step 1 open_app val="calc" -> success=True verified=True (open_app succeeded) | thought=Launch calc
+2026-12-11 21:57:14.204 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 21:57:14.458 | WARNING  | logging:callHandlers:1737 - Verification: SSIM=1.0000 (no visible change detected)
+2026-12-11 21:57:14.458 | INFO     | logging:callHandlers:1737 - Step 2 click [1] "Calculator" -> success=True verified=False (SSIM=1.0000 (no visible UI change)) | thought=Click equals
+2026-12-11 21:57:14.458 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (SSIM=1.0000 (no visible UI change))
+2026-12-11 21:57:14.560 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 21:57:14.561 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 21:57:14.562 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:57:14.563 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:57:14.563 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:57:14.564 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:57:14.564 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:57:14.564 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:57:14.564 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:57:14.580 | INFO     | logging:callHandlers:1737 - Groq client initialized (model: openai/gpt-oss-20b)
+2026-12-11 21:57:14.620 | INFO     | backend.main:lifespan:482 - Starting NEXORA daemon...
+2026-12-11 21:57:14.620 | WARNING  | backend.main:lifespan:488 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 21:57:14.629 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:57:14.630 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:57:14.630 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:57:14.631 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:57:14.631 | INFO     | backend.main:lifespan:494 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 21:57:14.631 | INFO     | backend.main:lifespan:495 - Web console: http://127.0.0.1:8765/
+2026-12-11 21:57:14.631 | INFO     | backend.main:lifespan:496 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 21:57:14.631 | INFO     | backend.main:lifespan:497 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 21:57:14.631 | INFO     | backend.main:lifespan:498 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 21:57:14.634 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+2026-12-11 21:57:14.636 | INFO     | backend.main:connect:187 - Client connected: acaea39f4fd76419 (total: 1)
+2026-12-11 21:57:14.638 | INFO     | backend.main:disconnect:192 - Client disconnected: acaea39f4fd76419 (total: 0)
+2026-12-11 21:57:14.638 | INFO     | backend.main:lifespan:502 - Shutting down NEXORA daemon...
+2026-12-11 21:57:14.638 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:57:14.638 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:57:14.639 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:57:14.639 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:57:14.639 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:57:14.639 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:57:14.640 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:57:14.691 | INFO     | backend.main:lifespan:507 - NEXORA daemon stopped
+2026-12-11 21:57:14.764 | INFO     | logging:callHandlers:1737 - Loaded icon detection model: weights\icon_detect_v3\model.pt (backend=torchscript_v3)
+2026-12-11 21:57:14.780 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:57:14.781 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:57:14.781 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:57:14.782 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:57:14.784 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:57:14.785 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:57:14.785 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:57:14.786 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:57:14.786 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:57:14.786 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:57:14.786 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:57:16.411 | INFO     | logging:callHandlers:1737 - Starting task: click invalid id forever
+2026-12-11 21:57:16.411 | INFO     | logging:callHandlers:1737 - Iteration 1/15
+2026-12-11 21:57:16.413 | INFO     | logging:callHandlers:1737 - Step 1 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 21:57:16.413 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 21:57:16.414 | INFO     | logging:callHandlers:1737 - Iteration 2/15
+2026-12-11 21:57:16.415 | INFO     | logging:callHandlers:1737 - Step 2 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 21:57:16.416 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 21:57:16.416 | INFO     | logging:callHandlers:1737 - Iteration 3/15
+2026-12-11 21:57:16.417 | INFO     | logging:callHandlers:1737 - Step 3 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 21:57:16.418 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 21:57:16.418 | ERROR    | logging:callHandlers:1737 - Aborted repeated stalled action: click (Invalid target_id)
+2026-12-11 21:57:16.418 | WARNING  | logging:callHandlers:1737 - Executing <Task finished name='Task-67' coro=<TestOrchestratorAndStateMachineGuards.test_state_machine_aborts_repeated_stalled_action() done, defined at D:\Projects\Nexora Desktop Automation Bot\tests\test_web_search_and_loop_fixes.py:301> result=None created at C:\Users\jatin\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py:100> took 1.624 seconds
+2026-12-11 21:57:16.458 | INFO     | logging:callHandlers:1737 - Starting task: open youtube and check home
+2026-12-11 21:57:16.458 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 21:57:16.460 | INFO     | logging:callHandlers:1737 - Step 1 navigate val="https://www.youtube.com" -> success=True verified=True (navigate succeeded) | thought=Open youtube
+2026-12-11 21:57:16.460 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 21:57:16.461 | WARNING  | logging:callHandlers:1737 - Already opened youtube.com; interact with the open page or finish
+2026-12-11 21:57:16.462 | INFO     | logging:callHandlers:1737 - Step 2 navigate val="youtube.com" -> success=False verified=False (Already opened youtube.com; interact with the open page or finish) | thought=Repeat open
+2026-12-11 21:57:16.462 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.NAVIGATE (Already opened youtube.com; interact with the open page or finish)
+2026-12-11 21:57:16.462 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 21:57:16.463 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 21:57:16.471 | INFO     | logging:callHandlers:1737 - test_bridge_message_123
+2026-12-11 21:58:04.866 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 21:58:04.867 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 21:58:04.877 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:58:04.878 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:58:04.878 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:58:04.879 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:58:04.879 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 21:58:04.879 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 21:58:04.879 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 21:58:04.879 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 21:58:04.879 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 21:58:04.882 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.886 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.889 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/tasks/status "HTTP/1.1 401 Unauthorized"
+2026-12-11 21:58:04.897 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/tasks/execute "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.900 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/vault/fields "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.903 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/vault/fields "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.907 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/capture "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.910 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/vault/proposals/prop_06f828eb1390 "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.914 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/perceive "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.916 | INFO     | logging:callHandlers:1737 - Task registered: t1 (interval)
+2026-12-11 21:58:04.917 | INFO     | logging:callHandlers:1737 - Added job "NexoraOrchestrator.schedule_command_task.<locals>._job" to job store "default"
+2026-12-11 21:58:04.917 | INFO     | logging:callHandlers:1737 - Scheduled task: t1 (interval)
+2026-12-11 21:58:04.917 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/scheduler/tasks "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.920 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/scheduler/tasks "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.922 | INFO     | logging:callHandlers:1737 - Removed job t1
+2026-12-11 21:58:04.922 | INFO     | logging:callHandlers:1737 - Task unregistered: t1
+2026-12-11 21:58:04.922 | INFO     | logging:callHandlers:1737 - Unscheduled task: t1
+2026-12-11 21:58:04.923 | INFO     | logging:callHandlers:1737 - HTTP Request: DELETE http://testserver/scheduler/tasks/t1 "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.934 | INFO     | logging:callHandlers:1737 - EventRecorder started (session=test_api_sess)
+2026-12-11 21:58:04.935 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/recording/start?session_id=test_api_sess "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.938 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.941 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.944 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.946 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.948 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.951 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.954 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.956 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.959 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.962 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.964 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.967 | INFO     | logging:callHandlers:1737 - Detected repetitive pattern: 4 steps x3 (hash=e694867f6ce3a387, skill=explorer_workflow_4steps)
+2026-12-11 21:58:04.968 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.972 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/skill_proposals/skillprop_5af380b027 "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.979 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/skills/skill_b51c1c9b94/replay "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.982 | INFO     | logging:callHandlers:1737 - EventRecorder stopped
+2026-12-11 21:58:04.983 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/recording/stop "HTTP/1.1 200 OK"
+2026-12-11 21:58:04.984 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 21:58:04.984 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:58:04.985 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:58:04.985 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:58:04.985 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:58:04.985 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:58:04.985 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:58:04.986 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:58:05.036 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 21:58:05.047 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 21:58:05.047 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 21:58:05.056 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:58:05.057 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:58:05.057 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:58:05.058 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:58:05.058 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 21:58:05.058 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 21:58:05.058 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 21:58:05.058 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 21:58:05.058 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 21:58:05.061 | INFO     | backend.main:connect:189 - Client connected: f13c73de1e6195ff (total: 1)
+2026-12-11 21:58:05.065 | INFO     | logging:callHandlers:1737 - Starting task: Click the Submit button
+2026-12-11 21:58:05.065 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 21:58:05.066 | INFO     | logging:callHandlers:1737 - Action requires confirmation: {'action_type': 'click', 'target_id': 2, 'target_label': 'Submit', 'value': None, 'reason': 'Click Submit'}
+2026-12-11 21:58:05.322 | WARNING  | logging:callHandlers:1737 - Verification: SSIM=1.0000 (no visible change detected)
+2026-12-11 21:58:05.322 | INFO     | logging:callHandlers:1737 - Step 1 click [2] "Submit" -> success=True verified=False (SSIM=1.0000 (no visible UI change)) | thought=Click Submit
+2026-12-11 21:58:05.322 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (SSIM=1.0000 (no visible UI change))
+2026-12-11 21:58:05.424 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 21:58:05.425 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 21:58:05.426 | INFO     | backend.main:disconnect:214 - Client disconnected: f13c73de1e6195ff (total: 0)
+2026-12-11 21:58:05.427 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 21:58:05.427 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:58:05.427 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:58:05.428 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:58:05.428 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:58:05.428 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:58:05.428 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:58:05.429 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:58:05.481 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 21:58:05.504 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:58:05.504 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:58:05.505 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:58:05.506 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:58:05.523 | INFO     | logging:callHandlers:1737 - Starting task: click login on youtube.com
+2026-12-11 21:58:05.523 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 21:58:06.727 | INFO     | logging:callHandlers:1737 - Step 1 navigate val="https://www.youtube.com" -> success=True verified=True (navigate succeeded) | thought=Open youtube
+2026-12-11 21:58:06.830 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 21:58:06.831 | WARNING  | logging:callHandlers:1737 - Already opened youtube.com; interact with the open page or finish
+2026-12-11 21:58:06.832 | INFO     | logging:callHandlers:1737 - Step 2 navigate val="youtube.com" -> success=False verified=False (Already opened youtube.com; interact with the open page or finish) | thought=Try opening again
+2026-12-11 21:58:06.832 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.NAVIGATE (Already opened youtube.com; interact with the open page or finish)
+2026-12-11 21:58:06.933 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 21:58:06.934 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 21:58:06.936 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:58:06.936 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:58:06.937 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:58:06.937 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:58:06.937 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:58:06.937 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:58:06.938 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:58:06.958 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:58:06.958 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:58:06.959 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:58:06.959 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:58:07.614 | INFO     | logging:callHandlers:1737 - Starting task: open calc and click the equals button
+2026-12-11 21:58:07.614 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 21:58:08.817 | INFO     | logging:callHandlers:1737 - Step 1 open_app val="calc" -> success=True verified=True (open_app succeeded) | thought=Launch calc
+2026-12-11 21:58:08.919 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 21:58:09.173 | WARNING  | logging:callHandlers:1737 - Verification: SSIM=1.0000 (no visible change detected)
+2026-12-11 21:58:09.173 | INFO     | logging:callHandlers:1737 - Step 2 click [1] "Calculator" -> success=True verified=False (SSIM=1.0000 (no visible UI change)) | thought=Click equals
+2026-12-11 21:58:09.173 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (SSIM=1.0000 (no visible UI change))
+2026-12-11 21:58:09.292 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 21:58:09.298 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 21:58:09.299 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:58:09.301 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:58:09.301 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:58:09.302 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:58:09.302 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:58:09.302 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:58:09.303 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:58:09.345 | INFO     | logging:callHandlers:1737 - Groq client initialized (model: openai/gpt-oss-20b)
+2026-12-11 21:58:09.407 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 21:58:09.408 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 21:58:09.417 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:58:09.417 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:58:09.418 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:58:09.418 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:58:09.418 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 21:58:09.418 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 21:58:09.419 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 21:58:09.419 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 21:58:09.419 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 21:58:09.423 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+2026-12-11 21:58:09.425 | INFO     | backend.main:connect:189 - Client connected: f347cdab760ca031 (total: 1)
+2026-12-11 21:58:09.426 | INFO     | backend.main:disconnect:214 - Client disconnected: f347cdab760ca031 (total: 0)
+2026-12-11 21:58:09.429 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/config/vlm "HTTP/1.1 200 OK"
+2026-12-11 21:58:10.868 | INFO     | logging:callHandlers:1737 - Kokoro ONNX TTS loaded (kokoro-v1.0.int8.onnx, voice: af_heart, voices: 54)
+2026-12-11 21:58:10.870 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/voice/status "HTTP/1.1 200 OK"
+2026-12-11 21:58:10.875 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/voice/audio "HTTP/1.1 200 OK"
+2026-12-11 21:58:10.877 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 21:58:10.877 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:58:10.877 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:58:10.877 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:58:10.878 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:58:10.878 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:58:10.879 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:58:10.879 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:58:10.930 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 21:58:10.944 | INFO     | logging:callHandlers:1737 - Loaded icon detection model: weights\icon_detect_v3\model.pt (backend=torchscript_v3)
+2026-12-11 21:58:10.961 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 21:58:10.962 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 21:58:10.963 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 21:58:10.963 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 21:58:10.964 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 21:58:10.966 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 21:58:10.967 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 21:58:10.967 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 21:58:10.968 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 21:58:10.969 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 21:58:10.969 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 21:58:10.969 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 21:58:12.573 | INFO     | logging:callHandlers:1737 - Starting task: click invalid id forever
+2026-12-11 21:58:12.573 | INFO     | logging:callHandlers:1737 - Iteration 1/15
+2026-12-11 21:58:12.575 | INFO     | logging:callHandlers:1737 - Step 1 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 21:58:12.575 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 21:58:12.576 | INFO     | logging:callHandlers:1737 - Iteration 2/15
+2026-12-11 21:58:12.577 | INFO     | logging:callHandlers:1737 - Step 2 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 21:58:12.577 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 21:58:12.577 | INFO     | logging:callHandlers:1737 - Iteration 3/15
+2026-12-11 21:58:12.579 | INFO     | logging:callHandlers:1737 - Step 3 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 21:58:12.579 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 21:58:12.579 | ERROR    | logging:callHandlers:1737 - Aborted repeated stalled action: click (Invalid target_id)
+2026-12-11 21:58:12.579 | WARNING  | logging:callHandlers:1737 - Executing <Task finished name='Task-69' coro=<TestOrchestratorAndStateMachineGuards.test_state_machine_aborts_repeated_stalled_action() done, defined at D:\Projects\Nexora Desktop Automation Bot\tests\test_web_search_and_loop_fixes.py:301> result=None created at C:\Users\jatin\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py:100> took 1.603 seconds
+2026-12-11 21:58:12.619 | INFO     | logging:callHandlers:1737 - Starting task: open youtube and check home
+2026-12-11 21:58:12.619 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 21:58:12.622 | INFO     | logging:callHandlers:1737 - Step 1 navigate val="https://www.youtube.com" -> success=True verified=True (navigate succeeded) | thought=Open youtube
+2026-12-11 21:58:12.622 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 21:58:12.623 | WARNING  | logging:callHandlers:1737 - Already opened youtube.com; interact with the open page or finish
+2026-12-11 21:58:12.623 | INFO     | logging:callHandlers:1737 - Step 2 navigate val="youtube.com" -> success=False verified=False (Already opened youtube.com; interact with the open page or finish) | thought=Repeat open
+2026-12-11 21:58:12.624 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.NAVIGATE (Already opened youtube.com; interact with the open page or finish)
+2026-12-11 21:58:12.624 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 21:58:12.625 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 21:58:12.632 | INFO     | logging:callHandlers:1737 - test_bridge_message_123
+2026-12-11 22:02:53.956 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:02:53.958 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:02:53.967 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:02:53.968 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:02:53.968 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:02:53.969 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:02:53.969 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:02:53.969 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:02:53.969 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:02:53.969 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:02:53.969 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:02:53.974 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+2026-12-11 22:02:53.978 | INFO     | backend.main:connect:189 - Client connected: 8c65d196c70ab996 (total: 1)
+2026-12-11 22:02:53.979 | INFO     | backend.main:disconnect:214 - Client disconnected: 8c65d196c70ab996 (total: 0)
+2026-12-11 22:02:53.982 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/config/vlm "HTTP/1.1 200 OK"
+2026-12-11 22:02:55.435 | INFO     | logging:callHandlers:1737 - Kokoro ONNX TTS loaded (kokoro-v1.0.int8.onnx, voice: af_heart, voices: 54)
+2026-12-11 22:02:55.436 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/voice/status "HTTP/1.1 200 OK"
+2026-12-11 22:02:55.443 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/voice/audio "HTTP/1.1 200 OK"
+2026-12-11 22:02:55.444 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 22:02:55.445 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:02:55.445 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:02:55.445 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:02:55.445 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:02:55.446 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:02:55.446 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:02:55.446 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:02:55.497 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 22:02:55.515 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:02:56.825 | INFO     | logging:callHandlers:1737 - Kokoro ONNX TTS loaded (kokoro-v1.0.int8.onnx, voice: af_heart, voices: 54)
+2026-12-11 22:02:57.965 | INFO     | logging:callHandlers:1737 - Kokoro ONNX TTS loaded (kokoro-v1.0.int8.onnx, voice: af_heart, voices: 54)
+2026-12-11 22:02:58.016 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:02:59.926 | WARNING  | logging:callHandlers:1737 - Kokoro ONNX model/voices missing (weights\kokoro\nonexistent.onnx, weights\kokoro\nonexistent.bin); trying fallback TTS
+2026-12-11 22:02:59.930 | WARNING  | logging:callHandlers:1737 - No TTS engine available
+2026-12-11 22:03:00.009 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:03:00.010 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:03:00.024 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:00.024 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:00.026 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:00.027 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:00.027 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:03:00.027 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:03:00.027 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:03:00.027 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:03:00.028 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:03:00.032 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+2026-12-11 22:03:01.393 | INFO     | logging:callHandlers:1737 - Kokoro ONNX TTS loaded (kokoro-v1.0.int8.onnx, voice: af_heart, voices: 54)
+2026-12-11 22:03:01.394 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/voice/status "HTTP/1.1 200 OK"
+2026-12-11 22:03:01.448 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:03:02.433 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/voice/speak "HTTP/1.1 200 OK"
+2026-12-11 22:03:02.435 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 22:03:02.435 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:02.435 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:02.435 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:02.436 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:02.437 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:02.437 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:02.437 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:02.489 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 22:03:08.495 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:03:08.496 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:03:08.505 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:08.505 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:08.506 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:08.506 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:08.507 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:03:08.507 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:03:08.507 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:03:08.507 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:03:08.507 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:03:08.510 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.513 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.516 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/tasks/status "HTTP/1.1 401 Unauthorized"
+2026-12-11 22:03:08.519 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/tasks/execute "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.523 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/vault/fields "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.526 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/vault/fields "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.530 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/capture "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.533 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/vault/proposals/prop_a320043c2909 "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.537 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/perceive "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.539 | INFO     | logging:callHandlers:1737 - Task registered: t1 (interval)
+2026-12-11 22:03:08.540 | INFO     | logging:callHandlers:1737 - Added job "NexoraOrchestrator.schedule_command_task.<locals>._job" to job store "default"
+2026-12-11 22:03:08.540 | INFO     | logging:callHandlers:1737 - Scheduled task: t1 (interval)
+2026-12-11 22:03:08.540 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/scheduler/tasks "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.543 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/scheduler/tasks "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.545 | INFO     | logging:callHandlers:1737 - Removed job t1
+2026-12-11 22:03:08.546 | INFO     | logging:callHandlers:1737 - Task unregistered: t1
+2026-12-11 22:03:08.546 | INFO     | logging:callHandlers:1737 - Unscheduled task: t1
+2026-12-11 22:03:08.546 | INFO     | logging:callHandlers:1737 - HTTP Request: DELETE http://testserver/scheduler/tasks/t1 "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.557 | INFO     | logging:callHandlers:1737 - EventRecorder started (session=test_api_sess)
+2026-12-11 22:03:08.558 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/recording/start?session_id=test_api_sess "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.561 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.564 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.566 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.568 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.571 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.573 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.576 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.578 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.581 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.584 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.587 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.591 | INFO     | logging:callHandlers:1737 - Detected repetitive pattern: 4 steps x3 (hash=e694867f6ce3a387, skill=explorer_workflow_4steps)
+2026-12-11 22:03:08.592 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/events "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.597 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/skill_proposals/skillprop_56c7e3a143 "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.603 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/skills/skill_313e3bb365/replay "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.606 | INFO     | logging:callHandlers:1737 - EventRecorder stopped
+2026-12-11 22:03:08.607 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/shadow/recording/stop "HTTP/1.1 200 OK"
+2026-12-11 22:03:08.608 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 22:03:08.609 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:08.609 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:08.609 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:08.610 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:08.610 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:08.610 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:08.610 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:08.661 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 22:03:08.678 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:03:08.678 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:03:08.687 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:08.687 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:08.688 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:08.688 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:08.688 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:03:08.689 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:03:08.689 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:03:08.689 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:03:08.689 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:03:08.690 | INFO     | backend.main:connect:189 - Client connected: c5043b98c25e489a (total: 1)
+2026-12-11 22:03:08.693 | INFO     | logging:callHandlers:1737 - Starting task: Click the Submit button
+2026-12-11 22:03:08.693 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:03:08.694 | INFO     | logging:callHandlers:1737 - Action requires confirmation: {'action_type': 'click', 'target_id': 2, 'target_label': 'Submit', 'value': None, 'reason': 'Click Submit'}
+2026-12-11 22:03:08.949 | WARNING  | logging:callHandlers:1737 - Verification: SSIM=1.0000 (no visible change detected)
+2026-12-11 22:03:08.949 | INFO     | logging:callHandlers:1737 - Step 1 click [2] "Submit" -> success=True verified=False (SSIM=1.0000 (no visible UI change)) | thought=Click Submit
+2026-12-11 22:03:08.950 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (SSIM=1.0000 (no visible UI change))
+2026-12-11 22:03:09.052 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 22:03:09.053 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 22:03:09.055 | INFO     | backend.main:disconnect:214 - Client disconnected: c5043b98c25e489a (total: 0)
+2026-12-11 22:03:09.055 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 22:03:09.056 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:09.056 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:09.056 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:09.057 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:09.057 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:09.057 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:09.057 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:09.109 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 22:03:09.173 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: test halt
+2026-12-11 22:03:09.190 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:09.191 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:09.191 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:09.192 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:09.195 | INFO     | logging:callHandlers:1737 - Starting task: Click Submit button
+2026-12-11 22:03:09.195 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:03:09.196 | INFO     | logging:callHandlers:1737 - Action requires confirmation: {'action_type': 'click', 'target_id': 5, 'target_label': 'Submit', 'value': None, 'reason': 'Submit form'}
+2026-12-11 22:03:09.217 | INFO     | logging:callHandlers:1737 - Starting task: Click Submit button
+2026-12-11 22:03:09.218 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:03:09.219 | INFO     | logging:callHandlers:1737 - Action requires confirmation: {'action_type': 'click', 'target_id': 5, 'target_label': 'Submit', 'value': None, 'reason': 'Submit form'}
+2026-12-11 22:03:09.238 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: User pressed panic
+2026-12-11 22:03:09.239 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:09.240 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:09.240 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:09.240 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:09.240 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:09.241 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:09.241 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:09.261 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:09.261 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:09.262 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:09.262 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:09.265 | INFO     | logging:callHandlers:1737 - Starting task: Open my Downloads folder, then switch to browser and click Next
+2026-12-11 22:03:09.265 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:03:10.468 | INFO     | logging:callHandlers:1737 - Step 1 open_folder val="downloads" -> success=True verified=True (open_folder succeeded) | thought=Open downloads
+2026-12-11 22:03:10.570 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 22:03:10.827 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.9231 (UI state changed)
+2026-12-11 22:03:10.827 | INFO     | logging:callHandlers:1737 - Step 2 click [1] "Enter your Full Name" -> success=True verified=True (SSIM=0.9231 (state changed)) | thought=Click Next
+2026-12-11 22:03:10.929 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 22:03:10.930 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 22:03:10.931 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:10.931 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:10.931 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:10.932 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:10.932 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:10.932 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:10.933 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:10.952 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:10.953 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:10.953 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:10.954 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:11.165 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:11.165 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:11.165 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:11.166 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:11.166 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:11.166 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:11.167 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:11.186 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:11.187 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:11.187 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:11.188 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:11.191 | INFO     | logging:callHandlers:1737 - Starting task: Click Submit button
+2026-12-11 22:03:11.191 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:03:11.193 | INFO     | logging:callHandlers:1737 - Action requires confirmation: {'action_type': 'click', 'target_id': 5, 'target_label': 'Submit', 'value': None, 'reason': 'Submit form'}
+2026-12-11 22:03:11.465 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.8001 (UI state changed)
+2026-12-11 22:03:11.465 | INFO     | logging:callHandlers:1737 - Step 1 click [5] "Submit" -> success=True verified=True (SSIM=0.8001 (state changed)) | thought=Submit form
+2026-12-11 22:03:11.567 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 22:03:11.568 | INFO     | logging:callHandlers:1737 - Task complete: Finished
+2026-12-11 22:03:11.569 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:11.569 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:11.569 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:11.570 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:11.570 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:11.570 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:11.571 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:11.590 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:11.590 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:11.591 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:11.592 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:11.592 | INFO     | logging:callHandlers:1737 - Task registered: daily_check (interval)
+2026-12-11 22:03:11.592 | INFO     | logging:callHandlers:1737 - Added job "NexoraOrchestrator.schedule_command_task.<locals>._job" to job store "default"
+2026-12-11 22:03:11.592 | INFO     | logging:callHandlers:1737 - Scheduled task: daily_check (interval)
+2026-12-11 22:03:11.593 | INFO     | logging:callHandlers:1737 - Removed job daily_check
+2026-12-11 22:03:11.593 | INFO     | logging:callHandlers:1737 - Task unregistered: daily_check
+2026-12-11 22:03:11.593 | INFO     | logging:callHandlers:1737 - Unscheduled task: daily_check
+2026-12-11 22:03:11.594 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:11.594 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:11.594 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:11.595 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:11.595 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:11.595 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:11.595 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:11.613 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:11.613 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:11.614 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:11.615 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:11.638 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:11.639 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:11.639 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:11.639 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:11.640 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:11.640 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:11.640 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:11.657 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:11.657 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:11.658 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:11.659 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:11.665 | WARNING  | logging:callHandlers:1737 - INTERRUPT [voice_bargein]: Voice barge-in detected
+2026-12-11 22:03:11.666 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:11.667 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:11.668 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:11.671 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:11.671 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:11.672 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:11.674 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:12.421 | INFO     | logging:callHandlers:1737 - Kokoro ONNX TTS loaded (kokoro-v1.0.int8.onnx, voice: af_heart, voices: 54)
+2026-12-11 22:03:12.478 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:03:12.571 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:12.571 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:12.572 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:12.572 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:12.574 | INFO     | logging:callHandlers:1737 - Detected repetitive pattern: 4 steps x3 (hash=e694867f6ce3a387, skill=explorer_workflow_4steps)
+2026-12-11 22:03:12.579 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:12.579 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:12.579 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:12.580 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:12.581 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:12.581 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:12.581 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:12.593 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:03:12.593 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:03:12.603 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:12.603 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:12.606 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:12.607 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:12.607 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:03:12.607 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:03:12.607 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:03:12.607 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:03:12.607 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:03:12.616 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/config "HTTP/1.1 200 OK"
+2026-12-11 22:03:12.621 | INFO     | logging:callHandlers:1737 - HTTP Request: POST http://testserver/config/runtime "HTTP/1.1 200 OK"
+2026-12-11 22:03:12.624 | INFO     | logging:callHandlers:1737 - HTTP Request: GET http://testserver/logs/recent?limit=50 "HTTP/1.1 200 OK"
+2026-12-11 22:03:12.631 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 22:03:12.632 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:12.632 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:12.632 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:12.633 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:12.633 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:12.633 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:12.633 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:12.694 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 22:03:12.752 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:03:12.753 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:03:12.786 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:12.787 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:12.820 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:12.821 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:12.822 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:03:12.822 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:03:12.822 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:03:12.822 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:03:12.822 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:03:12.827 | INFO     | backend.main:connect:189 - Client connected: a2d5a554b1d665e3 (total: 1)
+2026-12-11 22:03:12.829 | INFO     | logging:callHandlers:1737 - Starting task: Click OK on Test Window
+2026-12-11 22:03:12.830 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:03:12.984 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 22:03:12.986 | INFO     | backend.main:disconnect:214 - Client disconnected: a2d5a554b1d665e3 (total: 0)
+2026-12-11 22:03:12.987 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 22:03:12.987 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:12.988 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:12.988 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:12.988 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:12.989 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:12.989 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:12.989 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:13.041 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 22:03:13.065 | INFO     | logging:callHandlers:1737 - Loaded icon detection model: weights\icon_detect_v3\model.pt (backend=torchscript_v3)
+2026-12-11 22:03:13.106 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:03:13.106 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:03:13.114 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:03:13.115 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:03:13.118 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:03:13.120 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:03:13.120 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:03:13.120 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:03:13.121 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:03:13.121 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:03:13.121 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:03:15.040 | INFO     | logging:callHandlers:1737 - Starting task: click invalid id forever
+2026-12-11 22:03:15.040 | INFO     | logging:callHandlers:1737 - Iteration 1/15
+2026-12-11 22:03:15.043 | INFO     | logging:callHandlers:1737 - Step 1 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 22:03:15.043 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 22:03:15.043 | INFO     | logging:callHandlers:1737 - Iteration 2/15
+2026-12-11 22:03:15.045 | INFO     | logging:callHandlers:1737 - Step 2 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 22:03:15.045 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 22:03:15.046 | INFO     | logging:callHandlers:1737 - Iteration 3/15
+2026-12-11 22:03:15.047 | INFO     | logging:callHandlers:1737 - Step 3 click [99] -> success=False verified=False (Invalid target_id) | thought=Click search
+2026-12-11 22:03:15.047 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (Invalid target_id)
+2026-12-11 22:03:15.047 | ERROR    | logging:callHandlers:1737 - Aborted repeated stalled action: click (Invalid target_id)
+2026-12-11 22:03:15.048 | WARNING  | logging:callHandlers:1737 - Executing <Task finished name='Task-166' coro=<TestOrchestratorAndStateMachineGuards.test_state_machine_aborts_repeated_stalled_action() done, defined at D:\Projects\Nexora Desktop Automation Bot\tests\test_web_search_and_loop_fixes.py:301> result=None created at C:\Users\jatin\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py:100> took 1.909 seconds
+2026-12-11 22:03:15.089 | INFO     | logging:callHandlers:1737 - Starting task: open youtube and check home
+2026-12-11 22:03:15.089 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:03:15.091 | INFO     | logging:callHandlers:1737 - Step 1 navigate val="https://www.youtube.com" -> success=True verified=True (navigate succeeded) | thought=Open youtube
+2026-12-11 22:03:15.091 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 22:03:15.092 | WARNING  | logging:callHandlers:1737 - Already opened youtube.com; interact with the open page or finish
+2026-12-11 22:03:15.093 | INFO     | logging:callHandlers:1737 - Step 2 navigate val="youtube.com" -> success=False verified=False (Already opened youtube.com; interact with the open page or finish) | thought=Repeat open
+2026-12-11 22:03:15.093 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.NAVIGATE (Already opened youtube.com; interact with the open page or finish)
+2026-12-11 22:03:15.093 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 22:03:15.094 | INFO     | logging:callHandlers:1737 - Task complete: Done
+2026-12-11 22:03:15.102 | INFO     | logging:callHandlers:1737 - test_bridge_message_123
+2026-12-11 22:12:15.673 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:12:15.674 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:12:15.675 | WARNING  | logging:callHandlers:1737 - [DPI] SetProcessDpiAwarenessContext failed, trying fallback
+2026-12-11 22:12:15.675 | WARNING  | logging:callHandlers:1737 - [DPI] SetProcessDpiAwareness returned -2147024891
+2026-12-11 22:12:15.675 | INFO     | logging:callHandlers:1737 - [DPI] SetProcessDPIAware() fallback success
+2026-12-11 22:12:15.679 | INFO     | logging:callHandlers:1737 - ScreenCapture initialized: 1 monitor(s) detected
+2026-12-11 22:12:15.679 | INFO     | logging:callHandlers:1737 -   Monitor 1: 1920x1080 @ 1.00x DPI (Primary)
+2026-12-11 22:12:15.679 | INFO     | logging:callHandlers:1737 - PerceptionPipeline initialized: vision=True, uia=True, vlm=False
+2026-12-11 22:12:17.053 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:12:17.053 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:12:17.054 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:12:17.056 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:12:17.056 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:12:17.056 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:12:17.056 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:12:17.056 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:12:17.056 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:12:19.285 | INFO     | backend.main:connect:189 - Client connected: 5db8c3339038e3c7 (total: 1)
+2026-12-11 22:12:19.287 | INFO     | backend.main:disconnect:214 - Client disconnected: 5db8c3339038e3c7 (total: 0)
+2026-12-11 22:12:19.318 | INFO     | backend.main:connect:189 - Client connected: b3ac3c052b50a1a1 (total: 1)
+2026-12-11 22:12:19.319 | INFO     | backend.main:disconnect:214 - Client disconnected: b3ac3c052b50a1a1 (total: 0)
+2026-12-11 22:12:19.330 | INFO     | backend.main:connect:189 - Client connected: e41d22b3b6e558cf (total: 1)
+2026-12-11 22:12:19.331 | INFO     | backend.main:disconnect:214 - Client disconnected: e41d22b3b6e558cf (total: 0)
+2026-12-11 22:12:42.328 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 22:12:42.328 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:12:42.329 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:12:42.329 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:12:42.330 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:12:42.330 | INFO     | logging:callHandlers:1737 - PerceptionPipeline closed
+2026-12-11 22:12:42.330 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:12:42.331 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:12:42.331 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:12:42.382 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 22:13:28.358 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:13:28.359 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:13:28.359 | WARNING  | logging:callHandlers:1737 - [DPI] SetProcessDpiAwarenessContext failed, trying fallback
+2026-12-11 22:13:28.360 | WARNING  | logging:callHandlers:1737 - [DPI] SetProcessDpiAwareness returned -2147024891
+2026-12-11 22:13:28.360 | INFO     | logging:callHandlers:1737 - [DPI] SetProcessDPIAware() fallback success
+2026-12-11 22:13:28.363 | INFO     | logging:callHandlers:1737 - ScreenCapture initialized: 1 monitor(s) detected
+2026-12-11 22:13:28.363 | INFO     | logging:callHandlers:1737 -   Monitor 1: 1920x1080 @ 1.00x DPI (Primary)
+2026-12-11 22:13:28.364 | INFO     | logging:callHandlers:1737 - PerceptionPipeline initialized: vision=True, uia=True, vlm=False
+2026-12-11 22:13:29.643 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:13:29.644 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:13:29.645 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:13:29.646 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:13:29.646 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:13:29.646 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:13:29.647 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:13:29.647 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:13:29.647 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:15:46.647 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 22:15:46.647 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 22:15:46.648 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 22:15:46.648 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 22:15:46.649 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 22:15:46.649 | INFO     | logging:callHandlers:1737 - PerceptionPipeline closed
+2026-12-11 22:15:46.650 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 22:15:46.650 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 22:15:46.650 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 22:15:46.702 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped
+2026-12-11 22:16:04.457 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 22:16:04.459 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 22:16:04.459 | WARNING  | logging:callHandlers:1737 - [DPI] SetProcessDpiAwarenessContext failed, trying fallback
+2026-12-11 22:16:04.459 | WARNING  | logging:callHandlers:1737 - [DPI] SetProcessDpiAwareness returned -2147024891
+2026-12-11 22:16:04.460 | INFO     | logging:callHandlers:1737 - [DPI] SetProcessDPIAware() fallback success
+2026-12-11 22:16:04.463 | INFO     | logging:callHandlers:1737 - ScreenCapture initialized: 1 monitor(s) detected
+2026-12-11 22:16:04.463 | INFO     | logging:callHandlers:1737 -   Monitor 1: 1920x1080 @ 1.00x DPI (Primary)
+2026-12-11 22:16:04.464 | INFO     | logging:callHandlers:1737 - PerceptionPipeline initialized: vision=True, uia=True, vlm=False
+2026-12-11 22:16:05.703 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 22:16:05.704 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 22:16:05.705 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 22:16:05.707 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 22:16:05.707 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 22:16:05.707 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 22:16:05.707 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 22:16:05.707 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 22:16:05.707 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 22:16:07.414 | INFO     | backend.main:connect:189 - Client connected: de882a4a35f98b7f (total: 1)
+2026-12-11 22:16:07.415 | INFO     | backend.main:disconnect:214 - Client disconnected: de882a4a35f98b7f (total: 0)
+2026-12-11 22:16:07.440 | INFO     | backend.main:connect:189 - Client connected: cdb9f85cc2399b56 (total: 1)
+2026-12-11 22:16:07.442 | INFO     | backend.main:disconnect:214 - Client disconnected: cdb9f85cc2399b56 (total: 0)
+2026-12-11 22:16:16.361 | INFO     | backend.main:connect:189 - Client connected: 3166128165d2b594 (total: 1)
+2026-12-11 22:16:18.979 | INFO     | backend.main:disconnect:214 - Client disconnected: 3166128165d2b594 (total: 0)
+2026-12-11 22:16:18.981 | INFO     | backend.main:connect:189 - Client connected: 56a72f67ebe73869 (total: 1)
+2026-12-11 22:16:31.665 | INFO     | backend.main:disconnect:214 - Client disconnected: 56a72f67ebe73869 (total: 0)
+2026-12-11 22:16:34.698 | INFO     | backend.main:connect:189 - Client connected: 020620fc8de40f1c (total: 1)
+2026-12-11 22:16:40.681 | INFO     | backend.main:disconnect:214 - Client disconnected: 020620fc8de40f1c (total: 0)
+2026-12-11 22:17:09.638 | INFO     | logging:callHandlers:1737 - HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+2026-12-11 22:17:09.856 | INFO     | logging:callHandlers:1737 - HTTP Request: GET https://huggingface.co/api/models/Systran/faster-whisper-small.en/revision/main "HTTP/1.1 200 OK"
+2026-12-11 22:17:12.251 | INFO     | logging:callHandlers:1737 - Processing audio with duration 00:04.565
+2026-12-11 22:17:12.387 | INFO     | logging:callHandlers:1737 - VAD filter removed 00:04.565 of audio
+2026-12-11 22:17:18.900 | INFO     | logging:callHandlers:1737 - Processing audio with duration 00:02.773
+2026-12-11 22:17:18.909 | INFO     | logging:callHandlers:1737 - VAD filter removed 00:00.533 of audio
+2026-12-11 22:17:31.556 | INFO     | logging:callHandlers:1737 - Processing audio with duration 00:04.224
+2026-12-11 22:17:31.567 | INFO     | logging:callHandlers:1737 - VAD filter removed 00:01.312 of audio
+2026-12-11 22:17:57.826 | INFO     | backend.main:connect:189 - Client connected: 4874f3bd3683cd71 (total: 1)
+2026-12-11 22:18:07.415 | INFO     | backend.main:connect:189 - Client connected: 8e7dde23ee2fa482 (total: 2)
+2026-12-11 22:18:07.417 | INFO     | backend.main:disconnect:214 - Client disconnected: 8e7dde23ee2fa482 (total: 1)
+2026-12-11 22:18:12.506 | INFO     | logging:callHandlers:1737 - Kokoro ONNX TTS loaded (kokoro-v1.0.int8.onnx, voice: af_heart, voices: 54)
+2026-12-11 22:18:21.635 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:18:24.615 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:18:33.490 | WARNING  | logging:callHandlers:1737 - INTERRUPT [voice_bargein]: WebSocket barge-in
+2026-12-11 22:18:37.200 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:18:51.694 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:19:03.429 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:19:16.395 | INFO     | backend.main:disconnect:214 - Client disconnected: 4874f3bd3683cd71 (total: 0)
+2026-12-11 22:19:26.541 | WARNING  | logging:callHandlers:1737 - No foreground window found
+2026-12-11 22:19:30.367 | INFO     | logging:callHandlers:1737 - Loaded icon detection model: weights\icon_detect_v3\model.pt (backend=torchscript_v3)
+2026-12-11 22:19:52.406 | INFO     | logging:callHandlers:1737 - Initialized PaddleOCR (lang=en)
+2026-12-11 22:20:07.414 | INFO     | backend.main:connect:189 - Client connected: 7974b934416050e5 (total: 1)
+2026-12-11 22:20:07.416 | INFO     | backend.main:disconnect:214 - Client disconnected: 7974b934416050e5 (total: 0)
+2026-12-11 22:20:18.770 | ERROR    | logging:callHandlers:1737 - OCR error (paddle): (Unimplemented) ConvertPirAttribute2RuntimeAttribute not support [pir::ArrayAttribute<pir::DoubleAttribute>]  (at ..\paddle\fluid\framework\new_executor\instruction\onednn\onednn_instruction.cc:118)
+
+2026-12-11 22:20:18.772 | WARNING  | logging:callHandlers:1737 - No OCR backend available (PaddleOCR/EasyOCR/Tesseract missing)
+2026-12-11 22:20:18.776 | INFO     | logging:callHandlers:1737 - Fusion complete: 29 elements (0 UIA + 29 Vision)
+2026-12-11 22:20:18.789 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 29 elements, 53008.1ms total (capture=33.9, uia=726.5, vision=52234.6, fusion=1.0)
+2026-12-11 22:22:02.196 | INFO     | logging:callHandlers:1737 - Starting task: check the price of robot vaccum in amazon
+2026-12-11 22:22:02.196 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:22:02.862 | INFO     | logging:callHandlers:1737 - Fusion complete: 2 elements (2 UIA + 0 Vision)
+2026-12-11 22:22:02.876 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 2 elements, 678.6ms total (capture=24.2, uia=640.5, vision=0.0, fusion=0.4)
+2026-12-11 22:22:02.876 | INFO     | logging:callHandlers:1737 - Groq client initialized (model: openai/gpt-oss-20b)
+2026-12-11 22:22:04.837 | INFO     | logging:callHandlers:1737 - Step 1 navigate val="https://www.amazon.com" -> success=True verified=True (navigate succeeded) | thought=Open Amazon in browser
+2026-12-11 22:22:04.938 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 22:22:06.343 | INFO     | logging:callHandlers:1737 - Fusion complete: 38 elements (38 UIA + 0 Vision)
+2026-12-11 22:22:06.384 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 38 elements, 1444.8ms total (capture=27.9, uia=1375.7, vision=0.0, fusion=0.6)
+2026-12-11 22:22:08.046 | INFO     | backend.main:connect:189 - Client connected: 13eec8f423ec9109 (total: 1)
+2026-12-11 22:22:08.047 | INFO     | backend.main:disconnect:214 - Client disconnected: 13eec8f423ec9109 (total: 0)
+2026-12-11 22:22:08.059 | INFO     | backend.main:connect:189 - Client connected: bc7bab56671b9887 (total: 1)
+2026-12-11 22:22:08.060 | INFO     | backend.main:disconnect:214 - Client disconnected: bc7bab56671b9887 (total: 0)
+2026-12-11 22:22:11.459 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.6475 (UI state changed)
+2026-12-11 22:22:11.459 | INFO     | logging:callHandlers:1737 - Step 2 type [12] "Address and search bar" val="robot vacuum price" -> success=True verified=True (SSIM=0.6475 (state changed)) | thought=Type search query into address bar
+2026-12-11 22:22:11.561 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 22:22:12.628 | INFO     | logging:callHandlers:1737 - Fusion complete: 94 elements (94 UIA + 0 Vision)
+2026-12-11 22:22:12.648 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 94 elements, 1085.9ms total (capture=20.4, uia=1045.4, vision=0.0, fusion=0.7)
+2026-12-11 22:22:13.566 | INFO     | logging:callHandlers:1737 - Step 3 press_key val="enter" -> success=True verified=True (press_key succeeded) | thought=Press Enter to submit the search query
+2026-12-11 22:22:13.668 | INFO     | logging:callHandlers:1737 - Iteration 4/20
+2026-12-11 22:22:14.996 | INFO     | logging:callHandlers:1737 - Fusion complete: 149 elements (149 UIA + 0 Vision)
+2026-12-11 22:22:15.014 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 149 elements, 1345.9ms total (capture=18.6, uia=1308.4, vision=0.0, fusion=0.8)
+2026-12-11 22:22:16.011 | INFO     | logging:callHandlers:1737 - Action requires confirmation: {'action_type': 'click', 'target_id': 102, 'target_label': 'Buy Robot Vacuum & Mop Online at Best Prices ... Amazon.in https://www.amazon.in › Robotic-Vacuums', 'value': None, 'reason': 'Click the Amazon link to view robot vacuum prices'}
+2026-12-11 22:23:48.135 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: REST API panic trigger
+2026-12-11 22:24:05.952 | INFO     | logging:callHandlers:1737 - Starting task: check the price of robot vaccum through amazon
+2026-12-11 22:24:05.952 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:24:06.540 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 22:24:06.552 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 599.5ms total (capture=32.1, uia=554.8, vision=0.0, fusion=0.6)
+2026-12-11 22:24:08.380 | INFO     | logging:callHandlers:1737 - Step 1 open_app val="chrome" -> success=True verified=True (open_app succeeded) | thought=Open Chrome to perform Amazon search
+2026-12-11 22:24:08.481 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 22:24:09.140 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 22:24:09.159 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 677.5ms total (capture=34.4, uia=623.7, vision=0.0, fusion=2.6)
+2026-12-11 22:24:13.702 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.5186 (UI state changed)
+2026-12-11 22:24:13.703 | INFO     | logging:callHandlers:1737 - Step 2 type val="robot vacuum amazon" -> success=True verified=True (SSIM=0.5186 (state changed)) | thought=Open Chrome and type Amazon search query
+2026-12-11 22:24:13.805 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 22:24:14.522 | INFO     | logging:callHandlers:1737 - Fusion complete: 34 elements (34 UIA + 0 Vision)
+2026-12-11 22:24:14.540 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 34 elements, 733.7ms total (capture=32.7, uia=683.8, vision=0.0, fusion=0.8)
+2026-12-11 22:24:15.276 | INFO     | logging:callHandlers:1737 - Step 3 press_key [11] "Address and search bar" val="enter" -> success=True verified=True (press_key succeeded) | thought=Press Enter to execute the search query
+2026-12-11 22:24:15.378 | INFO     | logging:callHandlers:1737 - Iteration 4/20
+2026-12-11 22:24:16.416 | INFO     | logging:callHandlers:1737 - Fusion complete: 55 elements (55 UIA + 0 Vision)
+2026-12-11 22:24:16.436 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 55 elements, 1055.3ms total (capture=31.9, uia=1003.4, vision=0.0, fusion=1.3)
+2026-12-11 22:24:18.655 | INFO     | logging:callHandlers:1737 - Step 4 navigate val="https://www.amazon.com" -> success=True verified=True (navigate succeeded) | thought=Navigate to Amazon to check robot vacuum price
+2026-12-11 22:24:18.819 | INFO     | logging:callHandlers:1737 - Iteration 5/20
+2026-12-11 22:24:21.192 | INFO     | logging:callHandlers:1737 - Fusion complete: 38 elements (38 UIA + 0 Vision)
+2026-12-11 22:24:21.210 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 38 elements, 2381.4ms total (capture=22.1, uia=2341.1, vision=0.0, fusion=3.2)
+2026-12-11 22:24:22.315 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:24:22.476 | WARNING  | logging:callHandlers:1737 - words count mismatch on 100.0% of the lines (1/1)
+2026-12-11 22:24:48.006 | INFO     | logging:callHandlers:1737 - Starting task: proceed with the first result
+2026-12-11 22:24:48.007 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 22:24:48.608 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 22:24:48.620 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 612.8ms total (capture=30.7, uia=569.8, vision=0.0, fusion=0.6)
+2026-12-11 22:24:50.518 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.9301 (UI state changed)
+2026-12-11 22:24:50.518 | INFO     | logging:callHandlers:1737 - Step 1 click [1] "NEXORA Overlay" -> success=True verified=True (SSIM=0.9301 (state changed)) | thought=Click the NEXORA Overlay pane to proceed
+2026-12-11 22:24:50.620 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 22:24:51.441 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 22:24:51.453 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 833.1ms total (capture=30.3, uia=790.5, vision=0.0, fusion=0.4)
+2026-12-11 22:24:53.236 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.9796 (UI state changed)
+2026-12-11 22:24:53.237 | INFO     | logging:callHandlers:1737 - Step 2 click [1] "NEXORA Overlay" -> success=True verified=True (SSIM=0.9796 (state changed)) | thought=Click the NEXORA Overlay pane to proceed
+2026-12-11 22:24:53.339 | INFO     | logging:callHandlers:1737 - Iteration 3/20
+2026-12-11 22:24:54.175 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 22:24:54.188 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 848.5ms total (capture=31.6, uia=803.6, vision=0.0, fusion=0.3)
+2026-12-11 22:24:56.080 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.9857 (UI state changed)
+2026-12-11 22:24:56.080 | INFO     | logging:callHandlers:1737 - Step 3 click [1] "NEXORA Overlay" -> success=True verified=True (SSIM=0.9857 (state changed)) | thought=Click the NEXORA Overlay pane to proceed
+2026-12-11 22:24:56.181 | INFO     | logging:callHandlers:1737 - Iteration 4/20
+2026-12-11 22:24:56.911 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 22:24:56.924 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 741.8ms total (capture=29.0, uia=700.0, vision=0.0, fusion=0.8)
+2026-12-11 22:24:58.732 | WARNING  | logging:callHandlers:1737 - Verification: SSIM=1.0000 (no visible change detected)
+2026-12-11 22:24:58.733 | INFO     | logging:callHandlers:1737 - Step 4 click [1] "NEXORA Overlay" -> success=True verified=False (SSIM=1.0000 (no visible UI change)) | thought=Click the NEXORA Overlay pane to proceed
+2026-12-11 22:24:58.733 | WARNING  | logging:callHandlers:1737 - Verification failed for action: ActionType.CLICK (SSIM=1.0000 (no visible UI change))
+2026-12-11 22:24:58.834 | INFO     | logging:callHandlers:1737 - Iteration 5/20
+2026-12-11 22:24:59.387 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 22:24:59.400 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 564.8ms total (capture=30.7, uia=521.8, vision=0.0, fusion=0.4)
+2026-12-11 22:25:00.271 | INFO     | logging:callHandlers:1737 - Step 5 press_key val="escape" -> success=True verified=True (press_key succeeded) | thought=The overlay is still present; previous clicks had no effect. Pressing Escape should close it.
+2026-12-11 22:25:00.373 | INFO     | logging:callHandlers:1737 - Iteration 6/20
+2026-12-11 22:25:01.158 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 22:25:01.171 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 796.9ms total (capture=26.3, uia=758.1, vision=0.0, fusion=0.7)
+2026-12-11 22:25:02.018 | INFO     | logging:callHandlers:1737 - Task complete: Overlay closed, task complete
+2026-12-11 22:25:02.099 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 22:25:18.811 | INFO     | logging:callHandlers:1737 - Processing audio with duration 00:04.416
+2026-12-11 22:25:18.822 | INFO     | logging:callHandlers:1737 - VAD filter removed 00:02.688 of audio
+2026-12-11 22:25:27.005 | INFO     | logging:callHandlers:1737 - Processing audio with duration 00:05.056
+2026-12-11 22:25:27.017 | INFO     | logging:callHandlers:1737 - VAD filter removed 00:03.296 of audio
+2026-12-11 22:25:32.828 | INFO     | logging:callHandlers:1737 - Processing audio with duration 00:02.560
+2026-12-11 22:25:32.837 | INFO     | logging:callHandlers:1737 - VAD filter removed 00:00.272 of audio
+2026-12-11 22:26:08.048 | INFO     | backend.main:connect:189 - Client connected: 286ab553760e2882 (total: 1)
+2026-12-11 22:26:08.064 | INFO     | backend.main:disconnect:214 - Client disconnected: 286ab553760e2882 (total: 0)
+2026-12-11 22:26:13.331 | INFO     | backend.main:connect:189 - Client connected: 6443c2f0e8ed8833 (total: 1)
+2026-12-11 22:26:18.364 | INFO     | backend.main:disconnect:214 - Client disconnected: 6443c2f0e8ed8833 (total: 0)
+2026-12-11 23:34:17.456 | INFO     | backend.main:lifespan:511 - Starting NEXORA daemon...
+2026-12-11 23:34:17.458 | WARNING  | backend.main:lifespan:517 - Startup issue: PERFORMANCE: CUDA not available but force_cpu=False. Install PyTorch with CUDA: pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
+2026-12-11 23:34:17.458 | WARNING  | logging:callHandlers:1737 - [DPI] SetProcessDpiAwarenessContext failed, trying fallback
+2026-12-11 23:34:17.459 | WARNING  | logging:callHandlers:1737 - [DPI] SetProcessDpiAwareness returned -2147024891
+2026-12-11 23:34:17.459 | INFO     | logging:callHandlers:1737 - [DPI] SetProcessDPIAware() fallback success
+2026-12-11 23:34:17.477 | INFO     | logging:callHandlers:1737 - ScreenCapture initialized: 1 monitor(s) detected
+2026-12-11 23:34:17.477 | INFO     | logging:callHandlers:1737 -   Monitor 1: 1920x1080 @ 1.00x DPI (Primary)
+2026-12-11 23:34:17.478 | INFO     | logging:callHandlers:1737 - PerceptionPipeline initialized: vision=True, uia=True, vlm=False
+2026-12-11 23:34:26.873 | INFO     | logging:callHandlers:1737 - InterruptBus started. Panic hotkey: <ctrl>+<shift>+<space>
+2026-12-11 23:34:26.873 | INFO     | logging:callHandlers:1737 - Scheduler started
+2026-12-11 23:34:26.874 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler started
+2026-12-11 23:34:26.876 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator started
+2026-12-11 23:34:26.876 | INFO     | backend.main:lifespan:523 - NEXORA daemon started on 127.0.0.1:8765
+2026-12-11 23:34:26.876 | INFO     | backend.main:lifespan:524 - Web console: http://127.0.0.1:8765/
+2026-12-11 23:34:26.876 | INFO     | backend.main:lifespan:525 - Quick Open:  http://127.0.0.1:8765/#token=nexora_dev_token_2026
+2026-12-11 23:34:26.876 | INFO     | backend.main:lifespan:526 - API docs:    http://127.0.0.1:8765/docs
+2026-12-11 23:34:26.877 | INFO     | backend.main:lifespan:527 - WebSocket endpoint: ws://127.0.0.1:8765/ws/agent
+2026-12-11 23:34:27.234 | INFO     | backend.main:connect:189 - Client connected: b7e1d2178119fea8 (total: 1)
+2026-12-11 23:34:27.614 | INFO     | backend.main:disconnect:214 - Client disconnected: b7e1d2178119fea8 (total: 0)
+2026-12-11 23:34:27.618 | INFO     | backend.main:connect:189 - Client connected: 7dc3ff4e0d3f7b02 (total: 1)
+2026-12-11 23:34:27.619 | INFO     | backend.main:disconnect:214 - Client disconnected: 7dc3ff4e0d3f7b02 (total: 0)
+2026-12-11 23:34:27.631 | INFO     | backend.main:connect:189 - Client connected: 5bb7ca250ebeace0 (total: 1)
+2026-12-11 23:34:27.634 | INFO     | backend.main:disconnect:214 - Client disconnected: 5bb7ca250ebeace0 (total: 0)
+2026-12-11 23:34:27.644 | INFO     | backend.main:connect:189 - Client connected: eede1942f137dfd8 (total: 1)
+2026-12-11 23:34:27.646 | INFO     | backend.main:disconnect:214 - Client disconnected: eede1942f137dfd8 (total: 0)
+2026-12-11 23:34:27.656 | INFO     | backend.main:connect:189 - Client connected: b8394cf3bfa2a481 (total: 1)
+2026-12-11 23:34:27.658 | INFO     | backend.main:disconnect:214 - Client disconnected: b8394cf3bfa2a481 (total: 0)
+2026-12-11 23:34:27.669 | INFO     | backend.main:connect:189 - Client connected: 7f8e970930641ce5 (total: 1)
+2026-12-11 23:34:27.671 | INFO     | backend.main:disconnect:214 - Client disconnected: 7f8e970930641ce5 (total: 0)
+2026-12-11 23:34:27.686 | INFO     | backend.main:connect:189 - Client connected: 3925258de12be717 (total: 1)
+2026-12-11 23:34:27.687 | INFO     | backend.main:disconnect:214 - Client disconnected: 3925258de12be717 (total: 0)
+2026-12-11 23:34:27.700 | INFO     | backend.main:connect:189 - Client connected: f983fe81016d2668 (total: 1)
+2026-12-11 23:34:27.701 | INFO     | backend.main:disconnect:214 - Client disconnected: f983fe81016d2668 (total: 0)
+2026-12-11 23:34:27.711 | INFO     | backend.main:connect:189 - Client connected: 7edd1faae7fc3cb9 (total: 1)
+2026-12-11 23:34:27.713 | INFO     | backend.main:disconnect:214 - Client disconnected: 7edd1faae7fc3cb9 (total: 0)
+2026-12-11 23:35:55.398 | INFO     | logging:callHandlers:1737 - Initialized PaddleOCR (lang=en)
+2026-12-11 23:35:58.416 | ERROR    | logging:callHandlers:1737 - OCR error (paddle): (Unimplemented) ConvertPirAttribute2RuntimeAttribute not support [pir::ArrayAttribute<pir::DoubleAttribute>]  (at ..\paddle\fluid\framework\new_executor\instruction\onednn\onednn_instruction.cc:118)
+
+2026-12-11 23:35:58.418 | WARNING  | logging:callHandlers:1737 - No OCR backend available (PaddleOCR/EasyOCR/Tesseract missing)
+2026-12-11 23:35:58.422 | INFO     | logging:callHandlers:1737 - Fusion complete: 2 elements (2 UIA + 0 Vision)
+2026-12-11 23:35:58.524 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 2 elements, 52295.1ms total (capture=32.3, uia=1079.3, vision=51081.3, fusion=1.0)
+2026-12-11 23:36:00.956 | INFO     | logging:callHandlers:1737 - Kokoro ONNX TTS loaded (kokoro-v1.0.int8.onnx, voice: af_heart, voices: 54)
+2026-12-11 23:36:01.156 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 23:36:17.246 | INFO     | backend.main:connect:189 - Client connected: 9dfc6ca1f4d8877c (total: 1)
+2026-12-11 23:36:35.246 | INFO     | logging:callHandlers:1737 - Starting task: fill out the form
+2026-12-11 23:36:35.248 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 23:36:35.984 | INFO     | logging:callHandlers:1737 - Fusion complete: 20 elements (20 UIA + 0 Vision)
+2026-12-11 23:36:36.000 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 20 elements, 751.2ms total (capture=33.5, uia=702.4, vision=0.0, fusion=0.5)
+2026-12-11 23:36:36.001 | INFO     | logging:callHandlers:1737 - Groq client initialized (model: openai/gpt-oss-20b)
+2026-12-11 23:36:39.941 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.9585 (UI state changed)
+2026-12-11 23:36:39.941 | INFO     | logging:callHandlers:1737 - Step 1 type [14] "Talk or chat with Nexora..." val="Sample data" -> success=True verified=True (SSIM=0.9585 (state changed)) | thought=Click the edit field and type sample data
+2026-12-11 23:36:40.046 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 23:36:40.710 | INFO     | logging:callHandlers:1737 - Fusion complete: 10 elements (10 UIA + 0 Vision)
+2026-12-11 23:36:40.724 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 10 elements, 676.6ms total (capture=30.8, uia=631.8, vision=0.0, fusion=1.2)
+2026-12-11 23:36:41.541 | INFO     | logging:callHandlers:1737 - Action requires confirmation: {'action_type': 'click', 'target_id': 5, 'target_label': 'Send command (Enter)', 'value': None, 'reason': 'Click the Send command button to submit the chat message'}
+2026-12-11 23:38:10.896 | INFO     | backend.main:disconnect:214 - Client disconnected: 9dfc6ca1f4d8877c (total: 0)
+2026-12-11 23:38:23.261 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: REST API panic trigger
+2026-12-11 23:38:23.383 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 23:38:27.238 | INFO     | backend.main:connect:189 - Client connected: df0ed154e8b4d65e (total: 1)
+2026-12-11 23:38:27.239 | INFO     | backend.main:disconnect:214 - Client disconnected: df0ed154e8b4d65e (total: 0)
+2026-12-11 23:38:27.252 | INFO     | backend.main:connect:189 - Client connected: af47b6e071de2ba6 (total: 1)
+2026-12-11 23:38:27.253 | INFO     | backend.main:disconnect:214 - Client disconnected: af47b6e071de2ba6 (total: 0)
+2026-12-11 23:38:27.751 | INFO     | logging:callHandlers:1737 - Starting task: fill out the form
+2026-12-11 23:38:27.751 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 23:38:28.382 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 23:38:28.394 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 642.4ms total (capture=31.9, uia=598.3, vision=0.0, fusion=0.7)
+2026-12-11 23:38:30.313 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.9592 (UI state changed)
+2026-12-11 23:38:30.313 | INFO     | logging:callHandlers:1737 - Step 1 click [1] "NEXORA Overlay" -> success=True verified=True (SSIM=0.9592 (state changed)) | thought=Activate the NEXORA Overlay pane to prepare for form filling
+2026-12-11 23:38:30.414 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 23:38:31.105 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 23:38:31.116 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 701.6ms total (capture=33.5, uia=656.4, vision=0.0, fusion=0.7)
+2026-12-11 23:38:31.933 | INFO     | logging:callHandlers:1737 - Task complete: No form fields detected; task complete
+2026-12-11 23:38:32.038 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 23:38:42.604 | INFO     | logging:callHandlers:1737 - Starting task: fill out the form
+2026-12-11 23:38:42.605 | INFO     | logging:callHandlers:1737 - Iteration 1/20
+2026-12-11 23:38:43.356 | INFO     | logging:callHandlers:1737 - Fusion complete: 1 elements (1 UIA + 0 Vision)
+2026-12-11 23:38:43.368 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 1 elements, 761.8ms total (capture=34.0, uia=715.7, vision=0.0, fusion=0.6)
+2026-12-11 23:38:45.352 | INFO     | logging:callHandlers:1737 - Verification: SSIM=0.8601 (UI state changed)
+2026-12-11 23:38:45.353 | INFO     | logging:callHandlers:1737 - Step 1 click [1] "NEXORA Overlay" -> success=True verified=True (SSIM=0.8601 (state changed)) | thought=Activate the NEXORA Overlay pane to prepare for form filling
+2026-12-11 23:38:45.454 | INFO     | logging:callHandlers:1737 - Iteration 2/20
+2026-12-11 23:38:46.177 | INFO     | logging:callHandlers:1737 - Fusion complete: 38 elements (38 UIA + 0 Vision)
+2026-12-11 23:38:46.191 | INFO     | logging:callHandlers:1737 - Perception cycle complete: 38 elements, 736.7ms total (capture=25.0, uia=697.2, vision=0.0, fusion=0.9)
+2026-12-11 23:38:47.137 | INFO     | logging:callHandlers:1737 - initializing backend espeak-1.52.0
+2026-12-11 23:38:47.296 | WARNING  | logging:callHandlers:1737 - words count mismatch on 100.0% of the lines (1/1)
+2026-12-11 23:39:34.383 | INFO     | backend.main:lifespan:531 - Shutting down NEXORA daemon...
+2026-12-11 23:39:34.384 | WARNING  | logging:callHandlers:1737 - INTERRUPT [panic_hotkey]: Server shutting down
+2026-12-11 23:39:34.384 | INFO     | logging:callHandlers:1737 - VoiceController stopped
+2026-12-11 23:39:34.384 | INFO     | logging:callHandlers:1737 - Scheduler has been shut down
+2026-12-11 23:39:34.385 | INFO     | logging:callHandlers:1737 - Shadow learning scheduler stopped
+2026-12-11 23:39:34.386 | INFO     | logging:callHandlers:1737 - PerceptionPipeline closed
+2026-12-11 23:39:34.386 | WARNING  | logging:callHandlers:1737 - INTERRUPT [shutdown]: Orchestrator shutting down
+2026-12-11 23:39:34.386 | INFO     | logging:callHandlers:1737 - InterruptBus stopped
+2026-12-11 23:39:34.386 | INFO     | logging:callHandlers:1737 - NexoraOrchestrator stopped
+2026-12-11 23:39:34.438 | INFO     | backend.main:lifespan:536 - NEXORA daemon stopped

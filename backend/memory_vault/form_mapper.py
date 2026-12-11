@@ -21,24 +21,42 @@ from backend.memory_vault.structured_db import StructuredVault, VaultKeyManager
 # Aliases between FormMapper keys and StructuredVault.STANDARD_FIELDS
 VAULT_KEY_ALIASES = {
     'name': ['full_name', 'name'],
-    'prn_roll': ['prn', 'prn_roll'],
+    'first_name': ['first_name', 'firstname'],
+    'last_name': ['last_name', 'lastname', 'surname'],
+    'prn_roll': ['prn', 'prn_roll', 'roll_number', 'roll_no'],
     'github': ['github_url', 'github'],
     'linkedin': ['linkedin_url', 'linkedin'],
     'dob': ['date_of_birth', 'dob'],
+    'zip_code': ['zip_code', 'postal_code', 'pincode', 'pin_code'],
+    'university': ['university', 'college', 'institution', 'school'],
+    'company': ['company', 'organization', 'employer'],
+    'website': ['website', 'portfolio', 'portfolio_url', 'github_url'],
 }
 
 # Standard form field labels and their corresponding vault keys
 FIELD_LABEL_MAP = {
-    'name': ['full_name', 'name', 'username', 'first_name', 'last_name'],
-    'email': ['email', 'e-mail', 'e_mail'],
-    'phone': ['phone', 'mobile', 'cell', 'contact'],
-    'university': ['university', 'college', 'institution', 'school'],
-    'prn_roll': ['prn', 'roll number', 'roll_no', 'rollno', 'registration'],
-    'github': ['github', 'git', 'github_url', 'profile'],
-    'linkedin': ['linkedin', 'linkedin_url', 'linkedin-profile'],
-    'address': ['address', 'permanent_address', 'permanent'],
-    'dob': ['date_of_birth', 'dob', 'birth_date', 'birth'],
+    'first_name': ['first name', 'first_name', 'firstname', 'given name'],
+    'last_name': ['last name', 'last_name', 'lastname', 'surname', 'family name'],
+    'name': ['full_name', 'full name', 'name', 'your name', 'username', 'applicant name'],
+    'email': ['email', 'e-mail', 'e_mail', 'email address', 'mail'],
+    'phone': ['phone', 'phone number', 'mobile', 'mobile number', 'cell', 'contact number', 'contact'],
+    'university': ['university', 'college', 'institution', 'school', 'institute'],
+    'prn_roll': ['prn', 'roll number', 'roll no', 'roll_no', 'rollno', 'registration', 'registration number'],
+    'github': ['github', 'git', 'github_url', 'github profile', 'github link'],
+    'linkedin': ['linkedin', 'linkedin_url', 'linkedin-profile', 'linkedin profile', 'linkedin link'],
+    'address': ['address', 'permanent_address', 'permanent address', 'street address', 'mailing address'],
+    'city': ['city', 'town', 'hometown'],
+    'state': ['state', 'province', 'region'],
+    'zip_code': ['zip', 'zip code', 'zip_code', 'postal code', 'pincode', 'pin code'],
+    'country': ['country', 'nation'],
+    'nationality': ['nationality', 'citizenship'],
+    'dob': ['date_of_birth', 'dob', 'birth_date', 'date of birth', 'birthday'],
     'gender': ['gender', 'sex'],
+    'company': ['company', 'organization', 'employer', 'workplace'],
+    'role': ['role', 'job title', 'position', 'designation'],
+    'website': ['website', 'portfolio', 'personal site', 'blog', 'url'],
+    'subject': ['subject', 'topic', 'title'],
+    'message': ['message', 'comments', 'comment', 'note', 'notes', 'description', 'about you', 'bio'],
 }
 
 # Validation patterns
@@ -96,9 +114,29 @@ class FormMapper:
         self.vault = vault or StructuredVault()
         self.key_manager = VaultKeyManager()
     
+    NON_FORM_CHROME_LABELS = {
+        "address and search bar",
+        "search google or type a url",
+        "search or enter web address",
+        "search tabs",
+        "find in page",
+        "talk or chat with nexora",
+        "filter ui elements",
+        "bookmarks",
+        "new tab",
+    }
+
+    @staticmethod
+    def _normalize_label(label: str) -> str:
+        """Lowercase and strip form decorators (*, :, required tags) from a label."""
+        cleaned = (label or "").lower().strip()
+        cleaned = re.sub(r"\(\s*(?:required|optional|\*)\s*\)", " ", cleaned)
+        cleaned = re.sub(r"[*:?]+", " ", cleaned)
+        return " ".join(cleaned.split())
+
     def match_label_to_key(self, label: str) -> Optional[FieldMatch]:
         """
-        Map a form field label to a vault key.
+        Map a form field label to a vault key (including dynamic user vault keys).
 
         Args:
             label: Extracted screen label (e.g., "Enter your Roll Number")
@@ -106,22 +144,60 @@ class FormMapper:
         Returns:
             FieldMatch if matched, None otherwise
         """
-        label_lower = label.lower().strip()
+        label_lower = self._normalize_label(label)
         if not label_lower:
+            return None
+        if (
+            label_lower in self.NON_FORM_CHROME_LABELS
+            or "address and search bar" in label_lower
+            or "type a url" in label_lower
+            or "enter web address" in label_lower
+            or "search tabs" in label_lower
+            or "find in page" in label_lower
+        ):
             return None
 
         best_match: Optional[FieldMatch] = None
         best_score = 0.0
 
-        for key, keywords in FIELD_LABEL_MAP.items():
+        # Build candidate map combining standard FIELD_LABEL_MAP + custom keys in vault
+        candidate_map: Dict[str, List[str]] = {k: list(v) for k, v in FIELD_LABEL_MAP.items()}
+        try:
+            vault_fields = self.vault.get_all_fields() if self.vault else {}
+        except Exception:
+            vault_fields = {}
+
+        for vkey in vault_fields.keys():
+            norm_vk = vkey.lower().strip()
+            if not norm_vk:
+                continue
+            phrase = norm_vk.replace("_", " ")
+            matched_existing = False
+            for std_key, aliases in VAULT_KEY_ALIASES.items():
+                if norm_vk in aliases or norm_vk == std_key:
+                    candidate_map.setdefault(std_key, [])
+                    if phrase not in candidate_map[std_key]:
+                        candidate_map[std_key].append(phrase)
+                    matched_existing = True
+            if not matched_existing:
+                candidate_map.setdefault(vkey, [])
+                if phrase not in candidate_map[vkey]:
+                    candidate_map[vkey].append(phrase)
+                if norm_vk not in candidate_map[vkey]:
+                    candidate_map[vkey].append(norm_vk)
+
+        for key, keywords in candidate_map.items():
             for kw in keywords:
-                kw_norm = kw.replace('_', ' ')
+                kw_norm = kw.replace('_', ' ').strip()
+                if not kw_norm:
+                    continue
                 score = 0.0
                 if label_lower == kw or label_lower == kw_norm:
                     score = 1.0
                 elif re.search(rf'\b{re.escape(kw_norm)}\b', label_lower) or re.search(rf'\b{re.escape(kw)}\b', label_lower):
-                    # Exact keyword or phrase present inside the prompt
-                    score = 0.85
+                    # Prefer more specific multi-word phrase matches over generic single words (e.g. "first name" vs "name")
+                    word_bonus = min(0.1, 0.05 * max(0, len(kw_norm.split()) - 1))
+                    score = 0.85 + word_bonus
                 elif kw_norm in label_lower or label_lower in kw_norm:
                     matched_words = sum(1 for w in label_lower.split() if w in kw_norm or kw_norm in w)
                     ratio = matched_words / max(1, len(label_lower.split()))
@@ -132,7 +208,7 @@ class FormMapper:
                     best_match = FieldMatch(
                         label=label,
                         key=key,
-                        confidence=score,
+                        confidence=min(1.0, score),
                         field_type=self._infer_field_type(key),
                     )
 
@@ -140,9 +216,9 @@ class FormMapper:
             return best_match
 
         # Fallback: check if label contains vault key parts
-        for key in FIELD_LABEL_MAP.keys():
-            key_parts = key.replace('_', ' ').split()
-            if any(part in label_lower for part in key_parts):
+        for key in candidate_map.keys():
+            key_parts = [p for p in key.lower().replace('_', ' ').split() if len(p) >= 3]
+            if any(re.search(rf'\b{re.escape(part)}\b', label_lower) for part in key_parts):
                 return FieldMatch(
                     label=label,
                     key=key,
@@ -176,37 +252,38 @@ class FormMapper:
             Dict with 'valid': bool, 'errors': list, 'normalized': str
         """
         # Special validations
+        value_clean = (value or "").strip()
         if key == 'email':
             pattern = VALIDATION_PATTERNS['email']
-            if re.match(pattern, value):
-                return {'valid': True, 'errors': [], 'normalized': value}
+            if re.match(pattern, value_clean):
+                return {'valid': True, 'errors': [], 'normalized': value_clean}
             else:
                 return {
                     'valid': False,
                     'errors': ['Invalid email format'],
-                    'normalized': value,
+                    'normalized': value_clean,
                 }
         
         elif key == 'prn_roll':
             pattern = VALIDATION_PATTERNS['prn_roll']
-            if re.match(pattern, value):
-                return {'valid': True, 'errors': [], 'normalized': value}
+            if re.match(pattern, value_clean):
+                return {'valid': True, 'errors': [], 'normalized': value_clean}
             else:
                 return {
                     'valid': False,
                     'errors': ['PRN/Roll number must be 4-16 alphanumeric characters'],
-                    'normalized': value,
+                    'normalized': value_clean,
                 }
         
         elif key == 'phone':
-            pattern = VALIDATION_PATTERNS['phone']
-            if re.match(pattern, value):
-                return {'valid': True, 'errors': [], 'normalized': value}
+            digits_only = re.sub(r'[\s\-\(\)\.]+', '', value_clean)
+            if re.match(r'^\+?\d{7,15}$', digits_only):
+                return {'valid': True, 'errors': [], 'normalized': value_clean}
             else:
                 return {
                     'valid': False,
                     'errors': ['Invalid phone number format'],
-                    'normalized': value,
+                    'normalized': value_clean,
                 }
         
         elif key == 'age':
@@ -260,7 +337,7 @@ class FormMapper:
         }
     
     def _get_vault_value_with_aliases(self, key: str) -> Optional[str]:
-        """Look up a key in the vault, checking canonical STANDARD_FIELDS aliases."""
+        """Look up a key in the vault, checking aliases and full_name derivation."""
         val = self.vault.get_field(key)
         if val:
             return val
@@ -268,14 +345,20 @@ class FormMapper:
             val = self.vault.get_field(alias)
             if val:
                 return val
+        if key in ("first_name", "last_name"):
+            full_name = self.vault.get_field("full_name") or self.vault.get_field("name")
+            if full_name and full_name.strip():
+                parts = full_name.strip().split()
+                if key == "first_name":
+                    return parts[0]
+                if len(parts) > 1:
+                    return " ".join(parts[1:])
         return None
 
     def needs_vault_prefill(self, key: str) -> bool:
         """Check if a field should be pre-filled from vault."""
-        if key in StructuredVault.STANDARD_FIELDS or key in VAULT_KEY_ALIASES:
-            existing = self._get_vault_value_with_aliases(key)
-            return existing is not None and existing != ''
-        return False
+        existing = self._get_vault_value_with_aliases(key)
+        return existing is not None and existing != ''
 
     def get_vault_prefill(self, key: str) -> Optional[str]:
         """Get vault value for pre-filling."""

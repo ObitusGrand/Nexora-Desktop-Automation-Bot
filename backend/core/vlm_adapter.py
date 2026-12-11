@@ -284,6 +284,14 @@ class VLMAdapter:
                 context_lines.append(f"ACTIVE WINDOW: {str(context['window_title']).strip()[:120]}")
             if context.get("screen_size"):
                 context_lines.append(f"SCREEN: {context['screen_size']}")
+            mem_fields = context.get("memory_fields")
+            if isinstance(mem_fields, dict) and mem_fields:
+                mem_pairs = ", ".join(f"{k}={str(v)[:80]}" for k, v in list(mem_fields.items())[:20])
+                context_lines.append(f"USER VAULT MEMORY: {mem_pairs}")
+            vec_mems = context.get("vector_memories")
+            if isinstance(vec_mems, list) and vec_mems:
+                vec_str = " | ".join(str(m)[:140] for m in vec_mems[:5])
+                context_lines.append(f"USER EPISODIC MEMORY: {vec_str}")
         context_text = ("\n".join(context_lines) + "\n") if context_lines else ""
 
         history_text = ""
@@ -303,8 +311,10 @@ class VLMAdapter:
                     status = "ok"
                 err = str(item.get("error") or "").strip()
                 err_part = f" ({err[:80]})" if err else ""
+                det = str(item.get("details") or "").strip()
+                det_part = f" [{det[:90]}]" if det else ""
                 lines.append(
-                    f"{step_no}. {item.get('action')}(id={item.get('target_id')}{lbl_part}, val={item.get('value')}) -> {status}{err_part}"
+                    f"{step_no}. {item.get('action')}(id={item.get('target_id')}{lbl_part}, val={item.get('value')}) -> {status}{err_part}{det_part}"
                 )
             history_text = "PREVIOUS ACTIONS:\n" + "\n".join(lines) + "\n"
 
@@ -318,12 +328,14 @@ class VLMAdapter:
             '"target_id":<int|null>,"value":"<str|null>","risk_level":"safe|confirm","confidence":<0..1>}\n'
             "Rules:\n"
             "- Execute chained tasks step-by-step; do not repeat ok/failed steps in PREVIOUS ACTIONS; emit \"finish\" ONLY when all parts of TASK are done.\n"
-            "- If ACTIVE WINDOW is \"NEXORA Console\" and TASK targets another app or website, use open_app or navigate first; do not click/type inside NEXORA Console.\n"
+            "- If ACTIVE WINDOW is \"NEXORA Console\" or \"NEXORA Overlay\" and TASK targets another app or website, use open_app, navigate, or click the target window/tab first.\n"
+            "- NEVER click \"Address and search bar\", browser tabs, or bookmarks (such as YouTube) unless TASK explicitly asks to open/search a different website.\n"
             "- open_app: value=calc|notepad|chrome|msedge|explorer|code, target_id=null.\n"
             "- navigate: value=https://... (opens tab once; never repeat an ok navigate).\n"
             "- type: target_id=<id> to click field first, or null to type into active app; value=text.\n"
             "- press_key: value=enter|tab|escape|backspace; hotkey: value=\"ctrl+c\".\n"
-            "- fill_form: autofill from user vault; confirm: submissions/deletions/payments."
+            "- fill_form: run ONCE to batch-autofill visible form fields from USER MEMORY (set risk_level=\"safe\"; it automatically pauses before Submit). NEVER call fill_form twice in a row — if already filled and Submit is offscreen, scroll down or emit \"finish\". When typing into an individual field, ALWAYS use exact values from USER VAULT MEMORY / USER EPISODIC MEMORY — NEVER invent placeholder text.\n"
+            "- confirm: submissions/deletions/payments."
         )
         return prompt
     

@@ -42,8 +42,10 @@ class VoiceController:
         on_command: Optional[Callable[[str, Dict[str, Any]], Any]] = None,
         on_event: Optional[Callable[[Dict[str, Any]], Any]] = None,
         sample_rate: int = 16000,
-        silence_finalize_ms: int = 450,
+        silence_finalize_ms: int = 900,
     ):
+        from collections import deque
+
         self.interrupt_bus = interrupt_bus
         self.vad = vad_pipeline or VADPipeline(sample_rate=sample_rate)
         self.stt = stt_engine or STTEngine()
@@ -54,8 +56,12 @@ class VoiceController:
         self.sample_rate = sample_rate
         self.silence_finalize_ms = silence_finalize_ms
 
+        if hasattr(self.tts, "engine") and hasattr(self.tts.engine, "set_on_complete"):
+            self.tts.engine.set_on_complete(lambda: self.vad.set_tts_playing(False))
+
         self._running = False
         self._listen_task: Optional[asyncio.Task] = None
+        self._pre_roll_buffer: deque = deque(maxlen=15)
         self._speech_buffer: List[np.ndarray] = []
         self._silence_ms = 0
         self._in_speech = False
@@ -160,8 +166,11 @@ class VoiceController:
                 probability=vad_result.probability,
             )
 
-        # Buffer speech frames and finalize utterance after silence window
+        # Buffer pre-roll + speech frames and finalize utterance after silence window
         if vad_result.is_speech:
+            if not self._in_speech and self._pre_roll_buffer:
+                self._speech_buffer.extend(list(self._pre_roll_buffer))
+                self._pre_roll_buffer.clear()
             self._in_speech = True
             self._silence_ms = 0
             self._speech_buffer.append(audio_chunk)
@@ -170,6 +179,8 @@ class VoiceController:
             self._speech_buffer.append(audio_chunk)
             if self._silence_ms >= self.silence_finalize_ms:
                 await self._finalize_buffered_utterance()
+        else:
+            self._pre_roll_buffer.append(audio_chunk)
 
         return vad_result
 
@@ -227,9 +238,12 @@ class VoiceController:
         confidence: float = 1.0,
     ) -> Optional[str]:
         """
-        Clean a transcript (strip fillers, suppress TTS backchannels) and forward to on_command.
+        Clean a transcript (strip fillers, trailing speech punctuation, suppress backchannels) and forward to on_command.
         """
+        import re
+
         cleaned, filler_count = self.stt._strip_fillers(raw_text or "")
+        cleaned = re.sub(r"[.!?]+$", "", cleaned.strip()).strip()
         if not cleaned:
             return None
 
@@ -282,7 +296,17 @@ class VoiceController:
         import io
         import wave
 
-        raw = base64.b64decode(audio_b64)
+        raw = base64.b64decode(audio_b64) if audio_b64 else b""
+        if not raw:
+            return {
+                "raw_text": "",
+                "text": "",
+                "cleaned_text": None,
+                "confidence": 0.0,
+                "duration_ms": 0.0,
+                "dispatched": False,
+            }
+
         sr = int(sample_rate or 16000)
         if audio_format == "wav":
             with wave.open(io.BytesIO(raw), "rb") as wf:
@@ -312,6 +336,7 @@ class VoiceController:
         )
         return {
             "raw_text": result.raw_text,
+            "text": cleaned or result.text or result.raw_text,
             "cleaned_text": cleaned,
             "confidence": result.confidence,
             "duration_ms": duration_ms,

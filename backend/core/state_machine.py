@@ -71,6 +71,7 @@ class VLMAction(BaseModel):
     value: Optional[str] = Field(None, description="Value for type/scroll/navigate actions")
     risk_level: RiskLevel = Field(default=RiskLevel.SAFE, description="Risk assessment")
     confidence: float = Field(default=0.8, ge=0.0, le=1.0, description="Confidence in the action")
+    guardrail_reason: Optional[str] = Field(default=None, description="Guardrail policy explanation if flagged")
 
 
 class AgentState(str, Enum):
@@ -138,6 +139,7 @@ class StateMachine:
         interrupt_bus: Any = None,
         on_event: Optional[Callable[[Dict[str, Any]], Any]] = None,
         confirmation_handler: Optional[Callable[[Dict[str, Any]], Awaitable[bool]]] = None,
+        pre_observe_hook: Optional[Callable[[], Any]] = None,
     ):
         self.vlm_provider = vlm_provider
         self.max_iterations = max_iterations
@@ -165,6 +167,7 @@ class StateMachine:
         self._interrupt_bus = interrupt_bus
         self._on_event = on_event
         self._confirmation_handler = confirmation_handler
+        self._pre_observe_hook = pre_observe_hook
         self._last_snapshot: Optional[PerceptionSnapshot] = None
 
     def _lazy_init(self) -> None:
@@ -313,6 +316,17 @@ class StateMachine:
                     await self._set_state(AgentState.ERROR)
                     return self._build_result("error", msg)
 
+                await self._emit_event(
+                    "thought_ready",
+                    iteration=self.iteration,
+                    thought=action.thought,
+                    action=action.action_type.value,
+                    target_id=action.target_id,
+                    value=action.value,
+                    risk_level=action.risk_level.value,
+                    confidence=action.confidence,
+                )
+
                 # Check completion
                 if action.action_type == ActionType.FINISH:
                     logger.info(f"Task complete: {action.thought}")
@@ -328,9 +342,20 @@ class StateMachine:
 
                 # Check risk level
                 if action.risk_level == RiskLevel.BLOCKED:
-                    logger.warning(f"Action blocked: {action.thought}")
+                    target_label = self._resolve_target_label(action, snapshot)
+                    block_reason = action.guardrail_reason or action.thought
+                    logger.warning(f"Action blocked by guardrail: {block_reason}")
+                    await self._emit_event(
+                        "guardrail_blocked",
+                        level="blocked",
+                        action_type=action.action_type.value,
+                        target_id=action.target_id,
+                        target_label=target_label,
+                        value=action.value,
+                        reason=block_reason,
+                    )
                     await self._set_state(AgentState.PAUSED)
-                    return self._build_result("blocked", action.thought)
+                    return self._build_result("blocked", f"Blocked by guardrail: {block_reason}")
 
                 if action.risk_level == RiskLevel.CONFIRM:
                     target_label = self._resolve_target_label(action, snapshot)
@@ -340,6 +365,8 @@ class StateMachine:
                         "target_label": target_label,
                         "value": action.value,
                         "reason": action.thought,
+                        "guardrail_reason": action.guardrail_reason or "Action requires user confirmation",
+                        "risk_level": "confirm",
                     }
                     logger.info(f"Action requires confirmation: {confirm_payload}")
                     if self._confirmation_handler is None:
@@ -366,6 +393,20 @@ class StateMachine:
                 result.verification_details = details
 
                 self.history.append(result)
+
+                # Stop immediately after fill_form pauses before Submit so the UI displays Submit Guardrail without looping
+                if (
+                    action.action_type == ActionType.FILL_FORM
+                    and isinstance(result.metadata, dict)
+                    and result.metadata.get("status") == "paused_before_submit"
+                ):
+                    msg = result.metadata.get("message") or "Form filled from memory; awaiting Submit confirmation."
+                    await self._set_state(AgentState.PAUSED)
+                    out = self._build_result("paused_before_submit", msg)
+                    for k in ("filled_count", "filled", "skipped", "submit_target", "confirm_request"):
+                        if k in result.metadata:
+                            out[k] = result.metadata[k]
+                    return out
                 step_target_label = self._resolve_target_label(action, snapshot) or ""
                 step_parts = []
                 if action.target_id is not None:
@@ -450,7 +491,27 @@ class StateMachine:
         except Exception:
             pass
 
-        perc = await asyncio.to_thread(perceive_fn, **kwargs)
+        await self._emit_event("observe_start", iteration=self.iteration)
+        if self._pre_observe_hook is not None:
+            try:
+                res_hook = self._pre_observe_hook()
+                if inspect.isawaitable(res_hook):
+                    await res_hook
+            except Exception as e:
+                logger.debug(f"pre_observe_hook error: {e}")
+
+        perc = None
+        try:
+            perc = await asyncio.to_thread(perceive_fn, **kwargs)
+        finally:
+            await self._emit_event(
+                "observe_end",
+                iteration=self.iteration,
+                elements_count=len(perc.fused_elements) if perc is not None else 0,
+                window_title=(getattr(perc, "window_title", "") or "") if perc is not None else "",
+                capture_time_ms=float(perc.capture_time_ms) if perc is not None else 0.0,
+            )
+
         image = perc.image if perc.image is not None else np.zeros((1080, 1920, 3), dtype=np.uint8)
         return PerceptionSnapshot(
             image=image,
@@ -491,6 +552,11 @@ class StateMachine:
                 "success": r.success,
                 "verification_passed": r.verification_passed,
                 "error": r.error or (r.verification_details if not r.verification_passed else ""),
+                "details": (
+                    f"filled {r.metadata.get('filled_count', 0)} fields ({r.metadata.get('status')})"
+                    if r.action.action_type == ActionType.FILL_FORM and isinstance(r.metadata, dict)
+                    else ""
+                ),
             }
             for r in self.history
         ]
@@ -501,6 +567,50 @@ class StateMachine:
             }
             if snapshot.window_title:
                 vlm_context["window_title"] = snapshot.window_title
+
+            # Attach user memory hints whenever the task or visible UI involves forms/details/inputs
+            has_form_inputs = any(
+                str(e.get("type", "")).lower() in {"edit", "input", "textarea", "combobox", "textbox"}
+                for e in element_registry
+            )
+            task_low = (task or "").lower()
+            wants_memory = has_form_inputs or any(
+                kw in task_low
+                for kw in ("form", "fill", "autofill", "detail", "memory", "vault", "profile", "apply", "register", "contact", "sign up", "signup")
+            )
+            if wants_memory:
+                mem_fields: Dict[str, str] = {}
+                if self._form_mapper is not None and getattr(self._form_mapper, "vault", None) is not None:
+                    try:
+                        raw_fields = self._form_mapper.vault.get_all_fields() or {}
+                        for k, v in raw_fields.items():
+                            if v is not None and str(v).strip():
+                                mem_fields[str(k)] = str(v)
+                        # Provide derived first_name / last_name if full_name exists
+                        full = mem_fields.get("full_name") or mem_fields.get("name")
+                        if full and " " in full.strip():
+                            parts = full.strip().split()
+                            mem_fields.setdefault("first_name", parts[0])
+                            mem_fields.setdefault("last_name", " ".join(parts[1:]))
+                    except Exception:
+                        pass
+                if mem_fields:
+                    vlm_context["memory_fields"] = mem_fields
+
+                if self._vector_store is not None:
+                    try:
+                        vec_hits = self._vector_store.search(task, n_results=3)
+                        snippets = []
+                        for hit in vec_hits or []:
+                            dist = hit.get("distance")
+                            if dist is None or dist < 0.88:
+                                txt = str(hit.get("text", "")).strip()
+                                if txt:
+                                    snippets.append(txt)
+                        if snippets:
+                            vlm_context["vector_memories"] = snippets
+                    except Exception:
+                        pass
 
             call_kwargs: Dict[str, Any] = {
                 "image": snapshot.annotated_image if snapshot.annotated_image is not None else snapshot.image,
@@ -535,8 +645,13 @@ class StateMachine:
 
             if risk_assessment.level.value == "blocked":
                 action.risk_level = RiskLevel.BLOCKED
+                action.guardrail_reason = risk_assessment.blocked_reason or risk_assessment.reason
             elif risk_assessment.level.value == "confirm":
                 action.risk_level = RiskLevel.CONFIRM
+                action.guardrail_reason = risk_assessment.reason
+            elif action.action_type == ActionType.FILL_FORM:
+                # execute_form_autofill enforces mandatory confirmation before Submit
+                action.risk_level = RiskLevel.SAFE
 
             self._guardrails.log_action(action.action_type.value, target_label, risk_assessment)
             return action
@@ -648,10 +763,30 @@ class StateMachine:
                     self._keyboard.hotkey(*keys)
 
             elif action.action_type == ActionType.FILL_FORM:
+                # Prevent infinite fill_form loops on the same unaltered page
+                last_fill_idx = max(
+                    (i for i, r in enumerate(self.history) if r.action.action_type == ActionType.FILL_FORM and r.success),
+                    default=-1,
+                )
+                last_scroll_or_nav_idx = max(
+                    (i for i, r in enumerate(self.history) if r.action.action_type in {ActionType.SCROLL, ActionType.NAVIGATE} and r.success),
+                    default=-1,
+                )
+                fill_success_count = sum(
+                    1 for r in self.history if r.action.action_type == ActionType.FILL_FORM and r.success
+                )
+                if fill_success_count >= 2 or (last_fill_idx >= 0 and last_scroll_or_nav_idx < last_fill_idx):
+                    return ExecutionResult(
+                        success=False,
+                        action=action,
+                        error="Form already autofilled on this view; scroll to check more fields or finish.",
+                        duration_ms=(time.perf_counter() - start_time) * 1000,
+                    )
+
                 fill_summary = await self.execute_form_autofill(snapshot=snapshot)
                 duration_ms = (time.perf_counter() - start_time) * 1000
                 return ExecutionResult(
-                    success=fill_summary.get("filled_count", 0) > 0 or fill_summary.get("status") == "complete",
+                    success=fill_summary.get("filled_count", 0) > 0 or fill_summary.get("status") in {"complete", "paused_before_submit"},
                     action=action,
                     duration_ms=duration_ms,
                     metadata=fill_summary,
@@ -739,6 +874,162 @@ class StateMachine:
                 duration_ms=duration_ms,
             )
 
+    @staticmethod
+    def _is_non_form_chrome_label(label: str) -> bool:
+        """Filter out browser address/search/tab toolbar controls from form field detection."""
+        low = (label or "").strip().lower()
+        if not low:
+            return False
+        blocked_phrases = (
+            "address and search bar",
+            "search google or type a url",
+            "search or enter web address",
+            "search tabs",
+            "find in page",
+            "talk or chat with nexora",
+            "filter ui elements",
+            "omnibox",
+        )
+        return any(p in low for p in blocked_phrases)
+
+    @staticmethod
+    def _extract_snapshot_form_fields(
+        snapshot: PerceptionSnapshot,
+    ) -> tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+        """Extract editable form fields from fused perception elements, pairing adjacent labels."""
+        editable_types = {"edit", "input", "textarea", "combobox", "textbox"}
+        submit_elem_types = {"button", "splitbutton", "submit", "hyperlink", "link", "custom", ""}
+        generic_labels = {
+            "", "edit", "input", "textarea", "combobox", "textbox", "text box",
+            "text", "search", "untitled", "unknown",
+        }
+        submit_keywords = ("submit", "send", "apply", "finish", "register")
+
+        fields: List[Dict[str, Any]] = []
+        submit_target: Optional[Dict[str, Any]] = None
+        static_labels: List[Dict[str, Any]] = []
+        raw_inputs: List[Dict[str, Any]] = []
+
+        for idx, elem in enumerate(snapshot.fused_elements, start=1):
+            if elem.get("is_visible") is False or elem.get("is_offscreen") is True:
+                continue
+            elem_type = str(elem.get("type", "") or "").strip().lower()
+            label = str(elem.get("label", "") or "").strip()
+            if StateMachine._is_non_form_chrome_label(label):
+                continue
+            bbox = elem.get("bbox")
+            center = elem.get("center")
+
+            if (
+                submit_target is None
+                and elem_type in submit_elem_types
+                and 0 < len(label) <= 45
+                and any(k in label.lower() for k in submit_keywords)
+            ):
+                submit_target = {"som_id": idx, **elem}
+
+            if elem_type in editable_types:
+                raw_inputs.append({
+                    "label": label,
+                    "bbox": bbox,
+                    "center": center,
+                    "som_id": idx,
+                    "type": elem_type,
+                })
+            elif elem_type in {"text", "label", "static", "caption", "heading"} and label and len(label) <= 90:
+                static_labels.append({
+                    "label": label,
+                    "bbox": bbox,
+                    "center": center,
+                    "som_id": idx,
+                })
+
+        for inp in raw_inputs:
+            if inp["label"].strip().lower() in generic_labels:
+                paired = StateMachine._pair_adjacent_label(inp, static_labels)
+                if paired:
+                    inp["label"] = paired
+            clean_lbl = inp["label"].strip()
+            if clean_lbl and not StateMachine._is_non_form_chrome_label(clean_lbl):
+                fields.append(inp)
+
+        # Fallback when perception only emitted text/textbox elements without editable controls
+        if not fields:
+            for idx, elem in enumerate(snapshot.fused_elements, start=1):
+                if elem.get("is_visible") is False or elem.get("is_offscreen") is True:
+                    continue
+                elem_type = str(elem.get("type", "") or "").lower()
+                label = str(elem.get("label", "") or "").strip()
+                if elem_type in {"text", "textbox"} and label and len(label) <= 90:
+                    if not StateMachine._is_non_form_chrome_label(label) and not any(k in label.lower() for k in submit_keywords):
+                        fields.append({
+                            "label": label,
+                            "bbox": elem.get("bbox"),
+                            "center": elem.get("center"),
+                            "som_id": idx,
+                            "type": elem_type,
+                        })
+
+        return fields, submit_target
+
+    @staticmethod
+    def _pair_adjacent_label(
+        inp: Dict[str, Any],
+        static_labels: List[Dict[str, Any]],
+    ) -> str:
+        """Find the nearest static label directly to the left of or above an input control."""
+        ic = inp.get("center")
+        if not ic or len(ic) < 2:
+            return inp.get("label", "")
+        ib = inp.get("bbox")
+        ix1, iy1, ix2, _ = (
+            ib if ib and len(ib) == 4 else [ic[0] - 40, ic[1] - 14, ic[0] + 40, ic[1] + 14]
+        )
+        iw = max(1, ix2 - ix1)
+        ih = max(1, (ib[3] - iy1) if ib and len(ib) == 4 else 28)
+
+        best_label = ""
+        best_score = float("inf")
+        for st in static_labels:
+            sc = st.get("center")
+            if not sc or len(sc) < 2:
+                continue
+            sb = st.get("bbox")
+            sx1, _, sx2, sy2 = (
+                sb if sb and len(sb) == 4 else [sc[0] - 30, sc[1] - 10, sc[0] + 30, sc[1] + 10]
+            )
+            # Same row, label positioned to the left of the input
+            if abs(sc[1] - ic[1]) <= max(36, ih + 12) and -24 <= (ix1 - sx2) <= 300:
+                score = abs(ix1 - sx2) + abs(sc[1] - ic[1]) * 1.5
+                if score < best_score:
+                    best_score = score
+                    best_label = st["label"]
+                continue
+            # Label positioned directly above the input
+            gap_above = iy1 - sy2
+            horiz_overlap = min(ix2, sx2) - max(ix1, sx1)
+            if -10 <= gap_above <= 68 and (horiz_overlap > -24 or abs(sc[0] - ic[0]) <= max(140, iw)):
+                score = 45.0 + abs(gap_above) * 2.0 + abs(sx1 - ix1) * 0.5
+                if score < best_score:
+                    best_score = score
+                    best_label = st["label"]
+        return best_label
+
+    @staticmethod
+    def _clean_vector_answer(raw_text: str, label: str) -> str:
+        """Strip Q:/A: or label prefixes from retrieved vector memory answers."""
+        answer = str(raw_text or "").strip()
+        if "A:" in answer:
+            return answer.split("A:", 1)[1].strip()
+        if ":" in answer and not answer.lower().startswith(("http://", "https://")):
+            prefix, rest = answer.split(":", 1)
+            norm_label = label.lower().rstrip(":* ").strip()
+            if rest.strip() and (
+                prefix.strip().lower() in norm_label or (norm_label and norm_label in prefix.strip().lower())
+            ):
+                return rest.strip()
+        return answer
+
     async def execute_form_autofill(
         self,
         snapshot: Optional[PerceptionSnapshot] = None,
@@ -749,10 +1040,17 @@ class StateMachine:
         Autofill detected form fields using FormMapper, StructuredVault, and VectorStore.
         Always pauses for Guardrail confirmation before any Submit button click.
         """
+        import uuid
+
         self._lazy_init()
 
         if self._form_mapper is None:
-            return {"status": "error", "error": "FormMapper not available", "filled_count": 0}
+            return {
+                "status": "error",
+                "error": "FormMapper not available",
+                "message": "Form mapper is unavailable.",
+                "filled_count": 0,
+            }
 
         if snapshot is None and custom_fields is None:
             snapshot = await self._observe()
@@ -771,19 +1069,7 @@ class StateMachine:
                 dom_mode = True
 
         if not fields and snapshot is not None:
-            for idx, elem in enumerate(snapshot.fused_elements, start=1):
-                elem_type = str(elem.get("type", "")).lower()
-                label = str(elem.get("label", "") or "")
-                if any(k in label.lower() for k in ("submit", "send", "apply", "finish")):
-                    submit_target = {"som_id": idx, **elem}
-                if elem_type in {"edit", "input", "textarea", "combobox", "text", "textbox"} and label:
-                    fields.append({
-                        "label": label,
-                        "bbox": elem.get("bbox"),
-                        "center": elem.get("center"),
-                        "som_id": idx,
-                        "type": elem_type,
-                    })
+            fields, submit_target = self._extract_snapshot_form_fields(snapshot)
 
         matches = self._form_mapper.map_form_fields(fields)
         instructions = self._form_mapper.generate_vault_prefill_instructions(matches)
@@ -792,21 +1078,18 @@ class StateMachine:
         skipped: List[Dict[str, Any]] = []
         validation_errors: List[Dict[str, Any]] = []
 
-        # Map labels back to field metadata for coordinates / selectors
-        field_by_label = {f.get("label", ""): f for f in fields if f.get("label")}
+        # Track duplicate field labels by popping occurrences in order
+        label_buckets: Dict[str, List[Dict[str, Any]]] = {}
+        field_by_label: Dict[str, Dict[str, Any]] = {}
+        for f in fields:
+            lbl = f.get("label", "")
+            if lbl:
+                label_buckets.setdefault(lbl, []).append(f)
+                field_by_label.setdefault(lbl, f)
 
-        for item in instructions.get("pre_fill", []):
-            key = item["key"]
-            value = item["vault_value"]
-            label = item["label"]
-            validation = self._form_mapper.validate_value(key, value)
-            if not validation["valid"]:
-                validation_errors.append({"key": key, "label": label, "errors": validation["errors"]})
-                continue
-
-            field_meta = field_by_label.get(label, {})
+        async def _fill_target(field_meta: Dict[str, Any], label: str, val: str) -> None:
             if dom_mode and field_meta.get("selector"):
-                await self._browser_ghost.fill_form({field_meta["selector"]: value})
+                await self._browser_ghost.fill_form({field_meta["selector"]: val})
             elif field_meta.get("center"):
                 cx, cy = field_meta["center"]
                 await self._emit_event(
@@ -819,48 +1102,72 @@ class StateMachine:
                 )
                 self._mouse.click_at(cx, cy)
                 await asyncio.sleep(0.05)
-                self._keyboard.type_text(value)
+                self._keyboard.type_text(val)
 
-            filled.append({"key": key, "label": label, "source": "structured_vault"})
+        for item in instructions.get("pre_fill", []):
+            key = item["key"]
+            value = item["vault_value"]
+            label = item["label"]
+            validation = self._form_mapper.validate_value(key, value)
+            if not validation["valid"]:
+                validation_errors.append({"key": key, "label": label, "errors": validation["errors"]})
+                continue
 
-        # Check unmatched / missing vault fields against VectorStore for long-form answers
+            bucket = label_buckets.get(label)
+            field_meta = bucket.pop(0) if bucket else field_by_label.get(label, {})
+            await _fill_target(field_meta, label, value)
+            filled.append({
+                "key": key,
+                "label": label,
+                "source": "structured_vault",
+                "som_id": field_meta.get("som_id"),
+            })
+
+        # Check unmatched / missing vault fields against VectorStore for episodic/long-form answers
+        filled_som_ids = {f["som_id"] for f in filled if f.get("som_id") is not None}
         filled_labels = {f["label"] for f in filled}
+        structured_skip_words = ("phone", "mobile", "email", "mail", "zip", "postal", "date", "birth", "search", "url bar", "address bar")
         for field_meta in fields:
             label = field_meta.get("label", "")
-            if not label or label in filled_labels:
+            som_id = field_meta.get("som_id")
+            if not label or StateMachine._is_non_form_chrome_label(label):
+                continue
+            if som_id is not None and som_id in filled_som_ids:
+                continue
+            if som_id is None and label in filled_labels:
+                continue
+            if any(w in label.lower() for w in structured_skip_words):
+                skipped.append({"label": label, "reason": "No matching structured vault field"})
                 continue
             if self._vector_store is not None:
                 memories = self._vector_store.search(label, n_results=1)
-                if memories and (memories[0].get("distance") is None or memories[0]["distance"] < 0.65):
-                    answer = memories[0]["text"]
-                    if "A:" in answer:
-                        answer = answer.split("A:", 1)[1].strip()
-                    if dom_mode and field_meta.get("selector"):
-                        await self._browser_ghost.fill_form({field_meta["selector"]: answer})
-                    elif field_meta.get("center"):
-                        cx, cy = field_meta["center"]
-                        await self._emit_event(
-                            "xray_target",
-                            target_id=field_meta.get("som_id"),
-                            bbox=field_meta.get("bbox"),
-                            center=[cx, cy],
-                            label=label,
-                            action="fill_form",
-                        )
-                        self._mouse.click_at(cx, cy)
-                        await asyncio.sleep(0.05)
-                        self._keyboard.type_text(answer)
-                    filled.append({"key": "vector_memory", "label": label, "source": "vector_store"})
-                    continue
+                if memories and (memories[0].get("distance") is None or memories[0]["distance"] < 0.62):
+                    answer = self._clean_vector_answer(memories[0].get("text", ""), label)
+                    if answer:
+                        await _fill_target(field_meta, label, answer)
+                        filled.append({
+                            "key": "vector_memory",
+                            "label": label,
+                            "source": "vector_store",
+                            "som_id": som_id,
+                        })
+                        continue
             skipped.append({"label": label, "reason": "No matching vault or vector memory"})
 
         # Mandatory GUARDRAIL_CONFIRM pause before clicking Submit
         submit_status = "paused_before_submit" if submit_target else "complete"
+        confirm_payload: Optional[Dict[str, Any]] = None
         if submit_target is not None:
+            request_id = f"submit_{uuid.uuid4().hex[:8]}"
             confirm_payload = {
+                "request_id": request_id,
                 "action_type": "submit",
                 "target_id": submit_target.get("som_id"),
                 "target_label": submit_target.get("label", "Submit"),
+                "center": submit_target.get("center"),
+                "selector": submit_target.get("selector"),
+                "risk_level": "confirm",
+                "guardrail_reason": "Form submission requires explicit user approval before clicking Submit.",
                 "reason": "Mandatory GUARDRAIL_CONFIRM pause before form submission",
             }
             await self._emit_event("confirm_required", **confirm_payload)
@@ -873,14 +1180,33 @@ class StateMachine:
                 else:
                     submit_status = "submit_cancelled"
 
+        if filled:
+            labels_preview = ", ".join(item["label"] for item in filled[:4])
+            if len(filled) > 4:
+                labels_preview += f", +{len(filled) - 4} more"
+            message = f"Filled {len(filled)} form field(s) from memory ({labels_preview})."
+            if submit_status == "paused_before_submit":
+                message += " Paused before Submit — approve the guardrail card to submit."
+            elif submit_status == "submitted":
+                message += " Form submitted."
+        elif fields:
+            message = (
+                f"Detected {len(fields)} form field(s), but found no matching values in your Memory Vault or Vector Memory. "
+                "Add your details in Settings -> Memory Vault."
+            )
+        else:
+            message = "No editable form fields were detected on the current screen."
+
         return {
             "status": submit_status,
+            "message": message,
             "filled_count": len(filled),
             "filled": filled,
             "skipped": skipped,
             "validation_errors": validation_errors,
             "guardrail_confirm_needed": instructions.get("guardrail_confirm", []),
             "submit_target": submit_target,
+            "confirm_request": confirm_payload,
         }
 
     async def _verify(
